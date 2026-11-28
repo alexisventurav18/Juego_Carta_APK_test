@@ -13,16 +13,23 @@ import { applyGameMove } from './engine.ts';
 import { canStartGame, createGameState, createSoloPlayers, fillWithBots, GAMES, type GameState, isGameFinished, minValidPlayerCount } from './index.ts';
 import {
   currentTournament,
+  isPrivateTournamentDuration,
+  isPrivateTournamentId,
   lastFinishedTournament,
   makeFriendCode,
+  makePrivateTournamentId,
   matchOutcomes,
   nextTournament,
   pointsFor,
   previousSeasonId,
+  privateTournamentAwardsForMatch,
+  privateTournamentStatus,
   prizeForPlace,
   seasonId,
   tournamentAt,
+  PRIVATE_TOURNAMENT_MAX_PLAYERS,
   type MatchOutcome,
+  type PrivateTournamentDurationHours,
   type TournamentInfo,
 } from './ranking.ts';
 import { type GameId, botLevelFor, hostSeat, isBotPlayer, MAX_LEVEL, type Player } from './shared.ts';
@@ -125,6 +132,48 @@ export interface RoomStore {
   getTournamentEntry(tournamentId: string, playerId: string): Promise<{ entry: TournamentEntry; rank: number } | null>;
   /** Reclama un premio del podio. Devuelve false si ya se reclamó. */
   claimPrize(scope: 'season' | 'tournament', key: string, playerId: string, place: number, coins: number): Promise<boolean>;
+  /** True si ese jugador ya reclamó ese premio. */
+  hasClaimedPrize(scope: 'season' | 'tournament', key: string, playerId: string): Promise<boolean>;
+  // Torneos privados con amigos.
+  /**
+   * Crea un torneo privado (el creador queda como primer participante).
+   * 'codeConflict' si el código ya lo tiene otro torneo.
+   */
+  createPrivateTournament(tournament: {
+    id: string;
+    code: string;
+    game: GameId;
+    creatorId: string;
+    creatorName: string;
+    startsAt: number;
+    endsAt: number;
+  }): Promise<'ok' | 'codeConflict'>;
+  getPrivateTournamentById(id: string): Promise<PrivateTournamentRecord | null>;
+  getPrivateTournamentByCode(code: string): Promise<PrivateTournamentRecord | null>;
+  /** Torneos privados en los que participa ese jugador, del más reciente al más viejo. */
+  listPrivateTournaments(playerId: string): Promise<PrivateTournamentRecord[]>;
+  /**
+   * Une a un jugador a un torneo privado. 'already' si ya participaba
+   * (volver a unirse no es un error); 'full' si ya tiene 8 jugadores;
+   * 'finished' si ya cerró; 'notFound' si no existe.
+   */
+  joinPrivateTournament(
+    tournamentId: string,
+    playerId: string,
+  ): Promise<'ok' | 'full' | 'finished' | 'already' | 'notFound'>;
+  /**
+   * Torneos privados activos de ese juego en los que al menos uno de esos
+   * jugadores participa: candidatos a sumar puntos de esa partida (el
+   * mínimo de 2 participantes lo decide la lógica pura, no el almacén).
+   */
+  findPrivateTournamentsForMatch(game: GameId, playerIds: string[], now: number): Promise<PrivateTournamentRecord[]>;
+  /**
+   * Otorga los puntos de una partida a UN torneo privado. Como el premio
+   * del torneo normal, es idempotente por sala+versión, pero aquí la clave
+   * incluye el torneo: la misma partida puede premiar el torneo del fin de
+   * semana y varios privados a la vez.
+   */
+  awardPrivateTournament(awardKey: string, tournamentId: string, results: AwardResult[]): Promise<boolean>;
   // Respaldo del progreso en la nube (A+B): la foto del jugador (monedas,
   // XP, cosméticos, misiones) con su fecha. El servidor solo la guarda.
   getProgress(playerId: string): Promise<{ economy: ProgressSnapshot; updatedAt: number } | null>;
@@ -205,6 +254,36 @@ export interface TournamentStanding extends TournamentEntry {
   rank: number;
 }
 
+/** Un torneo privado: modo, ventana, creador y quiénes participan. */
+export interface PrivateTournamentRecord {
+  id: string;
+  /** Código de 6 caracteres para unirse (se comparte como el código de amigo). */
+  code: string;
+  game: GameId;
+  creatorId: string;
+  creatorName: string;
+  createdAt: number;
+  startsAt: number;
+  endsAt: number;
+  participantIds: string[];
+}
+
+/** Un torneo privado tal como lo ve un participante: tabla en vivo y reclamo. */
+export interface PrivateTournamentView {
+  id: string;
+  code: string;
+  game: GameId;
+  creatorName: string;
+  startsAt: number;
+  endsAt: number;
+  status: 'active' | 'finished';
+  playerCount: number;
+  entries: TournamentStanding[];
+  me: TournamentStanding | null;
+  canClaim: boolean;
+  claimed: boolean;
+}
+
 /** Resultado de un jugador humano en una partida terminada, para premiarla. */
 export interface AwardResult {
   playerId: string;
@@ -241,6 +320,10 @@ export type RoomRequest =
   | ({ action: 'invite_friend'; friendId: string; game?: GameId } & Auth)
   | ({ action: 'tournament' } & Auth)
   | ({ action: 'tournament_claim' } & Auth)
+  | ({ action: 'private_tournaments' } & Auth)
+  | ({ action: 'private_tournament_create'; game: GameId; durationHours: number } & Auth)
+  | ({ action: 'private_tournament_join'; code: string } & Auth)
+  | ({ action: 'private_tournament_claim'; tournamentId: string } & Auth)
   | ({ action: 'season_claim' } & Auth)
   | ({ action: 'save_progress'; economy: unknown; baseUpdatedAt?: number } & Auth)
   | ({ action: 'load_progress' } & Auth)
@@ -289,6 +372,8 @@ export type SocialPayload =
       me: TournamentStanding | null;
     }
   | { kind: 'claim'; scope: 'season' | 'tournament'; ref: string; coins: number; place: number }
+  | { kind: 'privateTournaments'; tournaments: PrivateTournamentView[] }
+  | { kind: 'privateTournament'; tournament: PrivateTournamentView }
   | { kind: 'progress_saved'; updatedAt: number }
   | {
       kind: 'progress';
@@ -539,6 +624,19 @@ async function awardMatchResults(
   const tournament = tournamentAt(new Date(now));
   if (tournament && tournament.game === room.game) {
     await store.awardTournament(awardKey, tournament.id, results);
+  }
+  // Torneos privados: la misma partida puede sumar en varios a la vez
+  // (si comparten a los dos jugadores y el modo), y solo suman los
+  // participantes de cada uno. La idempotencia es por (partida, torneo),
+  // no solo por partida: un torneo privado no se queda sin puntos porque
+  // la partida ya premió el torneo del fin de semana.
+  const candidates = await store.findPrivateTournamentsForMatch(
+    room.game,
+    results.map((r) => r.playerId),
+    now,
+  );
+  for (const award of privateTournamentAwardsForMatch(candidates, room.game, results, now)) {
+    await store.awardPrivateTournament(awardKey, award.tournamentId, award.results);
   }
 }
 
@@ -1135,6 +1233,121 @@ async function claimSeasonPrize(store: RoomStore, req: Record<string, unknown>):
   return { ok: true, data: { kind: 'claim', scope: 'season', ref: season, coins, place } };
 }
 
+/**
+ * Un torneo privado tal como lo ve un participante: estado, tabla en vivo
+ * (top 8: no hay más jugadores) y si puede reclamar el premio del podio.
+ * La tabla vive en `tournament_entries` con el id `priv-<uuid>`, así que
+ * se lee igual que la del torneo del fin de semana.
+ */
+async function privateTournamentView(
+  store: RoomStore,
+  record: PrivateTournamentRecord,
+  playerId: string,
+): Promise<PrivateTournamentView> {
+  const entries = await store.getTournamentEntries(record.id, PRIVATE_TOURNAMENT_MAX_PLAYERS);
+  const me = await store.getTournamentEntry(record.id, playerId);
+  const status = privateTournamentStatus(Date.now(), record.endsAt);
+  const claimed = await store.hasClaimedPrize('tournament', record.id, playerId);
+  return {
+    id: record.id,
+    code: record.code,
+    game: record.game,
+    creatorName: record.creatorName,
+    startsAt: record.startsAt,
+    endsAt: record.endsAt,
+    status,
+    playerCount: record.participantIds.length,
+    entries: entries.map((entry, i) => ({ ...entry, rank: i + 1 })),
+    me: me ? { ...me.entry, rank: me.rank } : null,
+    canClaim: status === 'finished' && me !== null && me.rank >= 1 && me.rank <= 3 && !claimed,
+    claimed,
+  };
+}
+
+/** Duración pedida para un torneo privado: solo 24, 48 o 72 horas. */
+function readPrivateTournamentDuration(req: Record<string, unknown>): PrivateTournamentDurationHours {
+  const hours = req.durationHours;
+  if (typeof hours !== 'number' || !isPrivateTournamentDuration(hours)) {
+    throw new RoomError('La duración del torneo debe ser 24, 48 o 72 horas.');
+  }
+  return hours;
+}
+
+async function listPrivateTournaments(store: RoomStore, req: Record<string, unknown>): Promise<RoomResponse> {
+  const auth = readAuth(req);
+  await authenticateProfile(store, auth);
+  const records = await store.listPrivateTournaments(auth.playerId);
+  const tournaments: PrivateTournamentView[] = [];
+  for (const record of records) tournaments.push(await privateTournamentView(store, record, auth.playerId));
+  return { ok: true, data: { kind: 'privateTournaments', tournaments } };
+}
+
+async function createPrivateTournament(store: RoomStore, req: Record<string, unknown>): Promise<RoomResponse> {
+  const auth = readAuth(req);
+  const profile = await authenticateProfile(store, auth);
+  if (typeof req.game !== 'string' || !(req.game in GAMES)) throw new RoomError('Juego no válido.');
+  const game = req.game as GameId;
+  const durationHours = readPrivateTournamentDuration(req);
+  const now = Date.now();
+  // El código es de 6 caracteres como el de amigo; si choca con otro
+  // torneo se genera otro (colisión casi imposible: 32^6).
+  for (let attempt = 0; attempt < FRIEND_CODE_ATTEMPTS; attempt++) {
+    const record: PrivateTournamentRecord = {
+      id: makePrivateTournamentId(),
+      code: makeFriendCode(),
+      game,
+      creatorId: auth.playerId,
+      creatorName: profile.name,
+      createdAt: now,
+      startsAt: now,
+      endsAt: now + durationHours * 60 * 60 * 1000,
+      participantIds: [auth.playerId],
+    };
+    const result = await store.createPrivateTournament(record);
+    if (result === 'ok') {
+      return { ok: true, data: { kind: 'privateTournament', tournament: await privateTournamentView(store, record, auth.playerId) } };
+    }
+  }
+  throw new RoomError('No se pudo crear el torneo. Inténtalo de nuevo.');
+}
+
+async function joinPrivateTournament(store: RoomStore, req: Record<string, unknown>): Promise<RoomResponse> {
+  const auth = readAuth(req);
+  await authenticateProfile(store, auth);
+  const code = typeof req.code === 'string' ? req.code.trim().toUpperCase() : '';
+  if (!/^[A-Z0-9]{6}$/.test(code)) throw new RoomError('No encontramos un torneo privado con ese código.');
+  const record = await store.getPrivateTournamentByCode(code);
+  if (!record) throw new RoomError('No encontramos un torneo privado con ese código.');
+  const result = await store.joinPrivateTournament(record.id, auth.playerId);
+  if (result === 'full') throw new RoomError('Ese torneo ya tiene 8 jugadores.');
+  if (result === 'finished') throw new RoomError('Ese torneo ya terminó.');
+  if (result === 'notFound') throw new RoomError('No encontramos un torneo privado con ese código.');
+  const fresh = await store.getPrivateTournamentById(record.id);
+  if (!fresh) throw new RoomError('No encontramos un torneo privado con ese código.');
+  return { ok: true, data: { kind: 'privateTournament', tournament: await privateTournamentView(store, fresh, auth.playerId) } };
+}
+
+async function claimPrivateTournamentPrize(store: RoomStore, req: Record<string, unknown>): Promise<RoomResponse> {
+  const auth = readAuth(req);
+  await authenticateProfile(store, auth);
+  const tournamentId = req.tournamentId;
+  if (typeof tournamentId !== 'string' || !isPrivateTournamentId(tournamentId)) {
+    throw new RoomError('No encontramos ese torneo privado.');
+  }
+  const record = await store.getPrivateTournamentById(tournamentId);
+  if (!record) throw new RoomError('No encontramos ese torneo privado.');
+  if (privateTournamentStatus(Date.now(), record.endsAt) !== 'finished') {
+    throw new RoomError('Ese torneo todavía no terminó.');
+  }
+  const entries = await store.getTournamentEntries(record.id, 3);
+  const place = entries.findIndex((entry) => entry.playerId === auth.playerId) + 1;
+  if (place === 0) throw new RoomError('No quedaste entre los 3 primeros del torneo.');
+  const coins = prizeForPlace(place);
+  const claimed = await store.claimPrize('tournament', record.id, auth.playerId, place, coins);
+  if (!claimed) throw new RoomError('Ya reclamaste este premio.');
+  return { ok: true, data: { kind: 'claim', scope: 'tournament', ref: record.id, coins, place } };
+}
+
 export async function handleRequest(
   store: RoomStore,
   raw: unknown,
@@ -1183,6 +1396,14 @@ export async function handleRequest(
         return await tournament(store, req);
       case 'tournament_claim':
         return await claimTournamentPrize(store, req);
+      case 'private_tournaments':
+        return await listPrivateTournaments(store, req);
+      case 'private_tournament_create':
+        return await createPrivateTournament(store, req);
+      case 'private_tournament_join':
+        return await joinPrivateTournament(store, req);
+      case 'private_tournament_claim':
+        return await claimPrivateTournamentPrize(store, req);
       case 'season_claim':
         return await claimSeasonPrize(store, req);
       case 'save_progress':

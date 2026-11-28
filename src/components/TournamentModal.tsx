@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Coins, Gift, Loader2, Play, Star, Trophy, X } from 'lucide-react';
+import { Check, Coins, Copy, Gift, Loader2, Play, Plus, Star, Trophy, UserPlus, Users, X } from 'lucide-react';
 import { GAMES } from '@/games';
 import type { GameId } from '@/games/shared';
+import { copyText } from '@/lib/clipboard';
 import { claimPrize } from '@/lib/economy';
 import { getPlayerId } from '@/lib/identity';
-import { tournamentClaim, tournamentInfo, type TournamentData, type TournamentEntry } from '@/lib/rooms';
+import {
+  claimPrivateTournament,
+  createPrivateTournament,
+  joinPrivateTournament,
+  privateTournaments,
+  PRIVATE_TOURNAMENT_DURATIONS,
+  tournamentClaim,
+  tournamentInfo,
+  type PrivateTournamentData,
+  type TournamentData,
+  type TournamentEntry,
+} from '@/lib/rooms';
 import { formatCountdown, TOURNAMENT_PRIZES } from '@/lib/tournament';
 import { useGameSounds } from '@/hooks/useGameSounds';
 import Avatar from './avatar/Avatar';
@@ -30,6 +42,22 @@ export default function TournamentModal({
   const [claiming, setClaiming] = useState(false);
   const [claimed, setClaimed] = useState<{ coins: number; place: number } | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
+  // Torneos privados con amigos: crear (modo + duración), unirse por código
+  // y la tabla en vivo de cada uno, con su reclamo al cerrar.
+  const [privates, setPrivates] = useState<PrivateTournamentData[]>([]);
+  const [privatesLoading, setPrivatesLoading] = useState(true);
+  const [privatesError, setPrivatesError] = useState<string | null>(null);
+  const [createGame, setCreateGame] = useState<GameId>('casino');
+  const [createDuration, setCreateDuration] = useState<number>(48);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [claimingPrivate, setClaimingPrivate] = useState<string | null>(null);
+  const [claimedPrivate, setClaimedPrivate] = useState<Record<string, { coins: number; place: number }>>({});
+  const [claimPrivateError, setClaimPrivateError] = useState<Record<string, string>>({});
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const { playSound } = useGameSounds();
   const myId = getPlayerId();
 
@@ -45,10 +73,88 @@ export default function TournamentModal({
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    void privateTournaments()
+      .then((list) => {
+        if (!cancelled) setPrivates(list.tournaments);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setPrivatesError(err instanceof Error ? err.message : 'No se pudieron cargar los torneos privados.');
+      })
+      .finally(() => {
+        if (!cancelled) setPrivatesLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const reloadPrivates = () => {
+    void privateTournaments()
+      .then((list) => setPrivates(list.tournaments))
+      .catch((err) => setPrivatesError(err instanceof Error ? err.message : 'No se pudieron cargar los torneos privados.'));
+  };
+
+  const createPrivate = () => {
+    if (creating) return;
+    setCreating(true);
+    setCreateError(null);
+    void createPrivateTournament(createGame, createDuration)
+      .then(() => {
+        reloadPrivates();
+      })
+      .catch((err) => {
+        setCreateError(err instanceof Error ? err.message : 'No se pudo crear el torneo privado.');
+      })
+      .finally(() => setCreating(false));
+  };
+
+  const joinPrivate = () => {
+    if (joining || joinCode.trim().length === 0) return;
+    setJoining(true);
+    setJoinError(null);
+    void joinPrivateTournament(joinCode.trim())
+      .then(() => {
+        setJoinCode('');
+        reloadPrivates();
+      })
+      .catch((err) => {
+        setJoinError(err instanceof Error ? err.message : 'No se pudo unir al torneo privado.');
+      })
+      .finally(() => setJoining(false));
+  };
+
+  const claimPrivate = (tournament: PrivateTournamentData) => {
+    if (claimingPrivate) return;
+    setClaimingPrivate(tournament.id);
+    setClaimPrivateError((prev) => ({ ...prev, [tournament.id]: '' }));
+    void claimPrivateTournament(tournament.id)
+      .then((result) => {
+        const granted = claimPrize(`tournament:${tournament.id}`, result.coins);
+        setClaimedPrivate((prev) => ({
+          ...prev,
+          [tournament.id]: { coins: granted > 0 ? granted : result.coins, place: result.place },
+        }));
+        if (granted > 0) playSound('coin');
+        reloadPrivates();
+      })
+      .catch((err) => {
+        setClaimPrivateError((prev) => ({
+          ...prev,
+          [tournament.id]: err instanceof Error ? err.message : 'No se pudo reclamar el premio.',
+        }));
+      })
+      .finally(() => setClaimingPrivate(null));
+  };
+
+  const copyCode = (code: string) => {
+    void copyText(code).then((ok) => {
+      if (ok) {
+        setCopiedCode(code);
+        window.setTimeout(() => setCopiedCode((current) => (current === code ? null : current)), 2000);
+      }
+    });
+  };
 
   // La cuenta atrás se mueve cada segundo mientras el modal está abierto.
   useEffect(() => {
@@ -225,9 +331,253 @@ export default function TournamentModal({
               </section>
             </div>
           )}
+
+          {!loading && !error && (
+            <section className="mt-5 border-t border-amber-100/15 pt-4">
+              <h3 className="mb-1 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-amber-50">
+                <Users className="h-4 w-4 text-amber-300" aria-hidden />
+                Privados
+              </h3>
+              <p className="mb-3 text-xs leading-snug text-amber-100/70">
+                Crea un torneo solo con tus amigos: eliges el modo y cuánto dura. Solo suman las
+                partidas online entre participantes del torneo, en su modo. Premios 500/300/150.
+              </p>
+
+              <div className="mb-3 rounded-xl bg-black/25 p-3 ring-1 ring-amber-100/10">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-amber-100/70">
+                  Crear torneo privado
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="sr-only" htmlFor="priv-game">
+                    Modo del torneo
+                  </label>
+                  <select
+                    id="priv-game"
+                    value={createGame}
+                    onChange={(e) => setCreateGame(e.target.value as GameId)}
+                    className="min-w-0 flex-1 touch-manipulation rounded-lg bg-amber-950/60 px-2.5 py-2 text-sm font-bold text-amber-50 ring-1 ring-amber-100/20"
+                  >
+                    {(Object.keys(GAMES) as GameId[]).map((game) => (
+                      <option key={game} value={game}>
+                        {GAMES[game].name}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="sr-only" htmlFor="priv-duration">
+                    Duración del torneo
+                  </label>
+                  <select
+                    id="priv-duration"
+                    value={createDuration}
+                    onChange={(e) => setCreateDuration(Number(e.target.value))}
+                    className="touch-manipulation rounded-lg bg-amber-950/60 px-2.5 py-2 text-sm font-bold text-amber-50 ring-1 ring-amber-100/20"
+                  >
+                    {PRIVATE_TOURNAMENT_DURATIONS.map((hours) => (
+                      <option key={hours} value={hours}>
+                        {hours} h
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={createPrivate}
+                    disabled={creating}
+                    className="btn-gold flex touch-manipulation items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-extrabold transition-transform active:scale-95 disabled:opacity-60"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden />
+                    {creating ? 'Creando…' : 'Crear'}
+                  </button>
+                </div>
+                {createError && (
+                  <p className="mt-2 text-xs font-bold text-rose-200" role="alert">
+                    {createError}
+                  </p>
+                )}
+              </div>
+
+              <div className="mb-3 rounded-xl bg-black/25 p-3 ring-1 ring-amber-100/10">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-amber-100/70">
+                  Unirse con un código
+                </p>
+                <div className="flex items-center gap-2">
+                  <label className="sr-only" htmlFor="priv-code">
+                    Código del torneo privado
+                  </label>
+                  <input
+                    id="priv-code"
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                    placeholder="Código de 6 letras"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    className="min-w-0 flex-1 touch-manipulation rounded-lg bg-amber-950/60 px-2.5 py-2 font-mono text-sm font-bold uppercase tracking-widest text-amber-50 ring-1 ring-amber-100/20 placeholder:text-amber-100/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={joinPrivate}
+                    disabled={joining || joinCode.trim().length < 6}
+                    className="btn-gold flex shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-extrabold transition-transform active:scale-95 disabled:opacity-60"
+                  >
+                    <UserPlus className="h-4 w-4" aria-hidden />
+                    {joining ? 'Uniendo…' : 'Unirse'}
+                  </button>
+                </div>
+                {joinError && (
+                  <p className="mt-2 text-xs font-bold text-rose-200" role="alert">
+                    {joinError}
+                  </p>
+                )}
+              </div>
+
+              {privatesLoading ? (
+                <p className="flex items-center justify-center gap-2 py-4 text-sm font-bold text-amber-100/70">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  Cargando tus torneos…
+                </p>
+              ) : privatesError ? (
+                <p className="py-4 text-center text-sm font-bold text-rose-200" role="alert">
+                  {privatesError}
+                </p>
+              ) : privates.length === 0 ? (
+                <p className="py-3 text-center text-sm text-amber-100/70">
+                  Aún no tienes torneos privados. Crea uno o únete con un código.
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {privates.map((priv) => (
+                    <PrivateTournamentCard
+                      key={priv.id}
+                      tournament={priv}
+                      myId={myId}
+                      now={now}
+                      copiedCode={copiedCode}
+                      onCopyCode={copyCode}
+                      onClaim={() => claimPrivate(priv)}
+                      claiming={claimingPrivate === priv.id}
+                      claimed={claimedPrivate[priv.id] ?? null}
+                      claimError={claimPrivateError[priv.id] ?? null}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+function PrivateTournamentCard({
+  tournament,
+  myId,
+  now,
+  copiedCode,
+  onCopyCode,
+  onClaim,
+  claiming,
+  claimed,
+  claimError,
+}: {
+  tournament: PrivateTournamentData;
+  myId: string;
+  now: number;
+  copiedCode: string | null;
+  onCopyCode: (code: string) => void;
+  onClaim: () => void;
+  claiming: boolean;
+  claimed: { coins: number; place: number } | null;
+  claimError: string | null;
+}) {
+  const myRank = tournament.me?.rank ?? null;
+  return (
+    <li className="rounded-xl bg-black/25 p-3 ring-1 ring-amber-100/10">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-extrabold text-amber-300 ring-1 ring-amber-300/50">
+          {GAMES[tournament.game].name}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs font-bold text-amber-100/70">
+          De {tournament.creatorName} · {tournament.playerCount}/8 jugadores
+        </span>
+        <span className="shrink-0 font-mono text-xs font-extrabold tabular-nums text-amber-50">
+          {tournament.status === 'active'
+            ? `Termina en ${formatCountdown(tournament.endsAt - now)}`
+            : 'Terminado'}
+        </span>
+      </div>
+
+      <div className="mt-2 flex items-center gap-2">
+        <span className="text-xs font-bold text-amber-100/70">Código:</span>
+        <span className="font-mono text-sm font-extrabold tracking-widest text-amber-50">{tournament.code}</span>
+        <button
+          type="button"
+          onClick={() => onCopyCode(tournament.code)}
+          className="wood-chip flex touch-manipulation items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-extrabold transition-transform active:scale-95"
+        >
+          {copiedCode === tournament.code ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden />
+              Copiado
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5" aria-hidden />
+              Copiar código
+            </>
+          )}
+        </button>
+      </div>
+
+      {tournament.entries.length === 0 ? (
+        <p className="py-2 text-center text-xs text-amber-100/70">
+          Nadie ha sumado puntos todavía. ¡Juega contra otro participante!
+        </p>
+      ) : (
+        <ol className="mt-2 space-y-1.5">
+          {tournament.entries.map((entry, index) => (
+            <TournamentRow
+              key={entry.playerId}
+              entry={entry}
+              rank={entry.rank ?? index + 1}
+              isMe={entry.playerId === myId}
+            />
+          ))}
+          {tournament.me && !tournament.entries.some((entry) => entry.playerId === tournament.me?.playerId) && (
+            <li className="mt-2">
+              <p className="mb-1 text-center text-xs font-bold text-amber-100/60">
+                {myRank ? `Tu puesto: #${myRank}` : 'Aún no has sumado puntos'}
+              </p>
+              <TournamentRow entry={tournament.me} rank={myRank ?? 0} isMe />
+            </li>
+          )}
+        </ol>
+      )}
+
+      {claimed ? (
+        <p className="mt-2 rounded-xl bg-amber-400/15 px-3 py-2 text-center text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/50" role="status">
+          ¡Puesto {claimed.place} del torneo! +{claimed.coins} monedas.
+        </p>
+      ) : tournament.claimed ? (
+        <p className="mt-2 text-center text-xs font-bold text-amber-100/60">Ya reclamaste el premio de este torneo.</p>
+      ) : tournament.canClaim ? (
+        <div className="mt-2 flex justify-center">
+          <button
+            type="button"
+            onClick={onClaim}
+            disabled={claiming}
+            className="btn-gold flex touch-manipulation items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-extrabold transition-transform active:scale-95 disabled:opacity-60"
+          >
+            <Gift className="h-4 w-4" aria-hidden />
+            {claiming ? 'Reclamando…' : 'Reclamar premio'}
+          </button>
+        </div>
+      ) : null}
+      {claimError && (
+        <p className="mt-2 rounded-xl bg-rose-700/40 px-3 py-2 text-center text-xs font-bold text-rose-100 ring-1 ring-rose-300/40" role="alert">
+          {claimError}
+        </p>
+      )}
+    </li>
   );
 }
 

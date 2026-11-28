@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   DOMINICAN_PALETTE,
   WHEEL_COLORS,
   WHEEL_LABEL_COLORS,
 } from '../src/lib/dominicanPalette';
 import { DAILY_WHEEL_PRIZES } from '../src/lib/economy';
+
+const dailyWheelSrc = readFileSync('src/components/DailyWheel.tsx', 'utf8');
 
 // Contraste WCAG, calculado aquí de forma independiente (no reutiliza el
 // código de la app): luminancia relativa y ratio de contraste.
@@ -62,5 +65,18 @@ describe('rueda diaria', () => {
       DAILY_WHEEL_PRIZES.map((p) => p.label),
       ['+25', '+50', '+100', '+150', '¡+250!'],
     );
+  });
+
+  it('el disco tiene altura real: su alto no depende de un % sobre el panel', () => {
+    // Regresión del disco invisible (2026-11-28): el envoltorio usaba
+    // `size-[min(62vw,44dvh,100%)]`, que fija alto y ancho al mismo min().
+    // El panel tiene altura indefinida (se ajusta al contenido), así que el
+    // 100% de alto se resolvía a `auto` y la altura quedaba en 0 — todos
+    // los hijos de la rueda son absolutos y no aportan altura en flujo — y
+    // el disco desaparecía (solo se veía su anillo como una franja dorada).
+    // El alto debe derivar del ancho (definido) con aspect-square.
+    assert.doesNotMatch(dailyWheelSrc, /size-\[min\([^)]*%/);
+    assert.match(dailyWheelSrc, /aspect-square w-\[min\(62vw,44dvh,100%\)\]/);
+    assert.match(dailyWheelSrc, /\[@media\(max-height:500px\)\]:w-\[min\(62vw,34dvh,100%\)\]/);
   });
 });

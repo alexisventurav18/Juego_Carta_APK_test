@@ -5,6 +5,7 @@ import {
   type AwardResult,
   type InviteEntry,
   type PlayerProfile,
+  type PrivateTournamentRecord,
   type RankingEntry,
   type RoomPatch,
   type RoomRecord,
@@ -33,6 +34,8 @@ export class MemoryStore implements RoomStore {
   private tournaments = new Map<string, { id: string; game: GameId; startsAt: number; endsAt: number }>();
   private tournamentEntries = new Map<string, TournamentEntry>();
   private tournamentAwards = new Set<string>();
+  private privateTournaments = new Map<string, PrivateTournamentRecord>();
+  private privateTournamentAwards = new Set<string>();
   private claims = new Set<string>();
   private progress = new Map<string, { economy: ProgressSnapshot; updatedAt: number }>();
   private accountLinks = new Map<string, AccountLink>();
@@ -306,6 +309,84 @@ export class MemoryStore implements RoomStore {
     if (this.claims.has(claimKey)) return false;
     this.claims.add(claimKey);
     return true;
+  }
+
+  async hasClaimedPrize(scope: 'season' | 'tournament', key: string, playerId: string) {
+    return this.claims.has(`${scope}:${key}:${playerId}`);
+  }
+
+  // Torneos privados con amigos.
+  async createPrivateTournament(tournament: Omit<PrivateTournamentRecord, 'participantIds'>) {
+    if ([...this.privateTournaments.values()].some((t) => t.code === tournament.code)) return 'codeConflict';
+    this.privateTournaments.set(tournament.id, { ...tournament, participantIds: [tournament.creatorId] });
+    return 'ok';
+  }
+
+  async getPrivateTournamentById(id: string) {
+    const record = this.privateTournaments.get(id);
+    return record ? { ...record, participantIds: [...record.participantIds] } : null;
+  }
+
+  async getPrivateTournamentByCode(code: string) {
+    const record = [...this.privateTournaments.values()].find((t) => t.code === code);
+    return record ? { ...record, participantIds: [...record.participantIds] } : null;
+  }
+
+  async listPrivateTournaments(playerId: string) {
+    return [...this.privateTournaments.values()]
+      .filter((t) => t.participantIds.includes(playerId))
+      .sort((a, b) => b.endsAt - a.endsAt)
+      .map((t) => ({ ...t, participantIds: [...t.participantIds] }));
+  }
+
+  async joinPrivateTournament(tournamentId: string, playerId: string) {
+    const record = this.privateTournaments.get(tournamentId);
+    if (!record) return 'notFound';
+    if (record.participantIds.includes(playerId)) return 'already';
+    if (Date.now() >= record.endsAt) return 'finished';
+    if (record.participantIds.length >= 8) return 'full';
+    record.participantIds.push(playerId);
+    return 'ok';
+  }
+
+  async findPrivateTournamentsForMatch(game: GameId, playerIds: string[], now: number) {
+    const wanted = new Set(playerIds);
+    return [...this.privateTournaments.values()]
+      .filter(
+        (t) => t.game === game && now < t.endsAt && t.participantIds.some((id) => wanted.has(id)),
+      )
+      .map((t) => ({ ...t, participantIds: [...t.participantIds] }));
+  }
+
+  async awardPrivateTournament(awardKey: string, tournamentId: string, results: AwardResult[]) {
+    const key = `${awardKey}:${tournamentId}`;
+    if (this.privateTournamentAwards.has(key)) return false;
+    this.privateTournamentAwards.add(key);
+    for (const r of results) {
+      const entryKey = `${tournamentId}:${r.playerId}`;
+      const row = this.tournamentEntries.get(entryKey) ?? {
+        playerId: r.playerId,
+        name: r.name,
+        avatar: r.avatar,
+        level: r.level,
+        points: 0,
+        wins: 0,
+        matches: 0,
+      };
+      row.name = r.name;
+      row.avatar = r.avatar;
+      row.level = r.level;
+      row.points += r.points;
+      if (r.outcome === 'win') row.wins += 1;
+      row.matches += 1;
+      this.tournamentEntries.set(entryKey, row);
+    }
+    return true;
+  }
+
+  /** Avanza el reloj de un torneo privado (solo tests: simula que cerró). */
+  setPrivateTournamentEndsAt(tournamentId: string, endsAt: number) {
+    this.privateTournaments.get(tournamentId)!.endsAt = endsAt;
   }
 
   // Respaldo del progreso en la nube (A+B): foto en memoria, por jugador.

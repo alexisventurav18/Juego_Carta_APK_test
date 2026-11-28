@@ -4,6 +4,7 @@ import { claimDailyPrize, DAILY_WHEEL_PRIZES, rollDailyPrize } from '@/lib/econo
 import { WHEEL_COLORS, WHEEL_LABEL_COLORS } from '../lib/dominicanPalette';
 import { useGameSounds } from '@/hooks/useGameSounds';
 import { vibrate } from '@/lib/haptics';
+import RewardedDoubleButton from './RewardedDoubleButton';
 
 /** Colores de los segmentos, en el mismo orden que DAILY_WHEEL_PRIZES: un color distinto por premio. */
 const SEGMENT_COLORS = WHEEL_COLORS;
@@ -33,6 +34,10 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
   const [streakBonus, setStreakBonus] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
   const [unlockedTitles, setUnlockedTitles] = useState<string[]>([]);
+  // Duplicado con rewarded del premio de hoy (una sola vez por giro) y si
+  // el último intento de anuncio no se completó (no se otorga nada).
+  const [doubled, setDoubled] = useState(0);
+  const [doubleFailed, setDoubleFailed] = useState(false);
   const grantedRef = useRef(false);
   const timersRef = useRef<number[]>([]);
 
@@ -107,8 +112,16 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
         {/* La rueda mide lo que quepa: el menor entre el ancho y el alto
             disponible, para que se integre igual en vertical y en horizontal.
             En horizontal corto se ata a 34dvh para que el conjunto entero
-            quepa sin scroll (ver comentario del panel). */}
-        <div className="relative mx-auto size-[min(62vw,44dvh,100%)] [@media(max-height:500px)]:size-[min(62vw,34dvh,100%)]">
+            quepa sin scroll (ver comentario del panel).
+            OJO: el alto NO puede venir de un `size-` con un `min()` que
+            incluya `100%`: el panel tiene altura indefinida (se ajusta al
+            contenido), así que un 100% de alto se resuelve a `auto` y la
+            altura queda en 0 — todos los hijos de la rueda son absolutos y
+            no aportan altura en flujo — y el disco desaparece (solo se
+            veía su anillo como una franja dorada). Por eso el ancho se
+            fija con `w-[min(...)]` (el ancho del panel sí es definido) y
+            el alto lo deriva `aspect-square` del ancho. */}
+        <div className="relative mx-auto aspect-square w-[min(62vw,44dvh,100%)] [@media(max-height:500px)]:w-[min(62vw,34dvh,100%)]">
           {/* Puntero fijo arriba */}
           <div
             aria-hidden
@@ -193,13 +206,45 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
                 ¡Logro desbloqueado: {unlockedTitles.join(', ')}! Reclámalo en Logros.
               </p>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-gold min-h-[clamp(40px,9dvh,44px)] w-full rounded-lg px-6 py-2.5 text-sm font-extrabold transition-transform active:scale-95 [@media(max-height:500px)]:min-h-[36px]"
-            >
-              A jugar
-            </button>
+            {/* Duplicar el TOTAL ganado (premio + extra de racha) viendo un
+                anuncio rewarded completo. Una sola vez por giro; si el
+                anuncio no se completa no se otorga nada y se puede reintentar. */}
+            {doubled > 0 && (
+              <p className="text-sm font-extrabold text-emerald-300 [@media(max-height:500px)]:text-xs" role="status">
+                ¡Duplicado! +{doubled} monedas extra
+              </p>
+            )}
+            {doubleFailed && doubled === 0 && (
+              <p className="text-xs font-bold text-amber-100/70 [@media(max-height:500px)]:text-[11px]" role="status">
+                No se pudo ver el anuncio completo: no se duplicó nada. Puedes intentarlo de nuevo.
+              </p>
+            )}
+            <div className="flex gap-2">
+              {doubled === 0 && (
+                <RewardedDoubleButton
+                  baseAmount={granted}
+                  label="Duplicar"
+                  onResult={(extra, rewarded) => {
+                    if (rewarded && extra > 0) {
+                      setDoubled(extra);
+                      setDoubleFailed(false);
+                      playSound('coin');
+                      vibrate([20, 40, 30]);
+                    } else if (!rewarded) {
+                      setDoubleFailed(true);
+                    }
+                  }}
+                  className="btn-gold flex-1"
+                />
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn-gold min-h-[clamp(40px,9dvh,44px)] flex-1 rounded-lg px-6 py-2.5 text-sm font-extrabold transition-transform active:scale-95 [@media(max-height:500px)]:min-h-[36px]"
+              >
+                A jugar
+              </button>
+            </div>
           </div>
         ) : (
           <button

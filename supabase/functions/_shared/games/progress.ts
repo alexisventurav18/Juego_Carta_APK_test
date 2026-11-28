@@ -9,7 +9,10 @@ import type { GameId } from './shared.ts';
  * `lastDailyDate`: sin ellos, restaurar una copia vieja permitiría cobrar
  * dos veces la misma victoria o la misma rueda diaria. También incluye la
  * racha diaria (`dailyStreak`) y los logros (`achievements`): sin ellos, al
- * restaurar se perderían los logros desbloqueados y la racha.
+ * restaurar se perderían los logros desbloqueados y la racha. También
+ * incluye los contadores diarios de rewarded (`rewardedDaily`): sin ellos,
+ * restaurar una copia vieja permitiría duplicar o cobrar gratis más de
+ * 5 veces al día.
  *
  * Conflicto: gana la copia más reciente por `updatedAt`. Quien sube manda
  * `baseUpdatedAt` (la fecha de la copia del servidor que conoce); si la
@@ -46,6 +49,12 @@ export interface ProgressEconomy {
   achievements: unknown;
   /** "Quitar anuncios" comprado: sin interstitials. */
   adsRemoved: boolean;
+  /**
+   * Contadores diarios de anuncios con recompensa: duplicados (rueda +
+   * victorias) y monedas gratis de la Tienda. Sin ellos, restaurar una
+   * copia vieja permitiría duplicar o cobrar gratis más de 5 veces al día.
+   */
+  rewardedDaily: { date: string | null; doubles: number; freeCoins: number };
 }
 
 /** La foto completa: economía + temas equipados. */
@@ -107,6 +116,21 @@ function asAchievements(value: unknown): unknown {
   return value;
 }
 
+/** Contadores diarios de rewarded: fecha válida y contadores entre 0 y 5; si no, a 0. */
+function asRewardedDaily(value: unknown): ProgressEconomy['rewardedDaily'] {
+  const empty = { date: null, doubles: 0, freeCoins: 0 };
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return empty;
+  const record = value as Record<string, unknown>;
+  const count = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(5, Math.floor(v))) : 0;
+  return {
+    date:
+      typeof record.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(record.date) ? record.date : null,
+    doubles: count(record.doubles),
+    freeCoins: count(record.freeCoins),
+  };
+}
+
 function asVisualPrefs(value: unknown): ProgressSnapshot['visualPrefs'] {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -147,6 +171,7 @@ export function sanitizeProgressSnapshot(raw: unknown): ProgressSnapshot | null 
       dailyStreak: asDailyStreak(e.dailyStreak),
       achievements: asAchievements(e.achievements),
       adsRemoved: e.adsRemoved === true,
+      rewardedDaily: asRewardedDaily(e.rewardedDaily),
     },
     visualPrefs: asVisualPrefs(record.visualPrefs),
   };

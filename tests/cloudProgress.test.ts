@@ -66,6 +66,7 @@ function fullSnapshot(): ProgressSnapshot {
         modesWonToday: { date: '2026-11-22', games: ['casino'] },
       },
       adsRemoved: false,
+      rewardedDaily: { date: null, doubles: 0, freeCoins: 0 },
     },
     visualPrefs: { cardBack: 'larimar', table: 'mar-caribe', menu: 'fiesta-tropical' },
   };

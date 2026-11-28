@@ -61,6 +61,110 @@ export const WIN_REWARDS: Record<GameId, number> = {
 export const STREAK_BONUS_PER_WIN = 10;
 export const STREAK_BONUS_MAX = 50;
 
+/* ------------------------------------------------------------------ */
+/* Anuncios con recompensa (rewarded): duplicar ganancias y monedas    */
+/* gratis. Cada uso con recompensa completa cuenta en un tope diario:  */
+/*  - duplicados: máx. 5 al día, compartido entre la rueda y las        */
+/*    victorias (duplicar el premio de la rueda o las monedas de una    */
+/*    victoria consume el mismo contador);                              */
+/*  - monedas gratis de la Tienda: máx. 5 al día, con tope PROPIO,     */
+/*    separado del de duplicados.                                       */
+/* Los contadores viven en la economía y viajan en la foto de la nube   */
+/* (ver src/games/progress.ts): al cambiar de día local vuelven a 0.    */
+/* ------------------------------------------------------------------ */
+
+/** Máx. de duplicados con recompensa al día (rueda + victorias). */
+export const REWARDED_DOUBLE_MAX_PER_DAY = 5;
+/** Máx. de monedas gratis de la Tienda al día (tope aparte). */
+export const REWARDED_FREE_COINS_MAX_PER_DAY = 5;
+/** Monedas que da cada anuncio rewarded completado en la Tienda. */
+export const REWARDED_FREE_COINS_AMOUNT = 50;
+
+/** Contadores diarios de anuncios con recompensa (por fecha local). */
+export interface RewardedDailyCounts {
+  /** Fecha local (AAAA-MM-DD) de los contadores, o null si nunca se usaron. */
+  date: string | null;
+  /** Duplicados con recompensa hoy (rueda + victorias). */
+  doubles: number;
+  /** Monedas gratis de la Tienda hoy (tope aparte del de duplicados). */
+  freeCoins: number;
+}
+
+export function defaultRewardedDaily(): RewardedDailyCounts {
+  return { date: null, doubles: 0, freeCoins: 0 };
+}
+
+/** Acepta unos contadores guardados si tienen forma válida; si no, empieza de cero. */
+export function sanitizeRewardedDaily(value: unknown): RewardedDailyCounts {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return defaultRewardedDaily();
+  const record = value as Record<string, unknown>;
+  const date =
+    typeof record.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(record.date) ? record.date : null;
+  const count = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(5, Math.floor(v))) : 0;
+  return { date, doubles: count(record.doubles), freeCoins: count(record.freeCoins) };
+}
+
+/** Contadores de hoy: si la fecha guardada no es hoy, están a 0 (nuevo día). */
+function rewardedToday(state: EconomyState, date: Date = new Date()): RewardedDailyCounts {
+  return state.rewardedDaily.date === todayKey(date)
+    ? state.rewardedDaily
+    : { date: todayKey(date), doubles: 0, freeCoins: 0 };
+}
+
+/** ¿Cuántos duplicados con recompensa quedan hoy? */
+export function rewardedDoublesLeft(state: EconomyState, date: Date = new Date()): number {
+  return Math.max(0, REWARDED_DOUBLE_MAX_PER_DAY - rewardedToday(state, date).doubles);
+}
+
+/** ¿Cuántas monedas gratis de la Tienda quedan hoy? */
+export function rewardedFreeCoinsLeft(state: EconomyState, date: Date = new Date()): number {
+  return Math.max(0, REWARDED_FREE_COINS_MAX_PER_DAY - rewardedToday(state, date).freeCoins);
+}
+
+/**
+ * Duplica una ganancia ya cobrada (premio de la rueda o monedas de una
+ * victoria): otorga otra vez la misma cantidad y gasta un duplicado del
+ * día. Si no quedan duplicados o la cantidad es 0, no otorga nada.
+ * Función pura para poder probarla.
+ */
+export function grantDoubleReward(
+  state: EconomyState,
+  baseAmount: number,
+  date: Date = new Date(),
+): { state: EconomyState; granted: number } {
+  const today = rewardedToday(state, date);
+  if (baseAmount <= 0 || today.doubles >= REWARDED_DOUBLE_MAX_PER_DAY) return { state, granted: 0 };
+  return {
+    state: {
+      ...state,
+      coins: state.coins + baseAmount,
+      rewardedDaily: { date: today.date, doubles: today.doubles + 1, freeCoins: today.freeCoins },
+    },
+    granted: baseAmount,
+  };
+}
+
+/**
+ * Monedas gratis de la Tienda: +50 por cada anuncio rewarded completado,
+ * máx. 5 al día (tope aparte del de duplicados). Función pura.
+ */
+export function grantFreeCoinsReward(
+  state: EconomyState,
+  date: Date = new Date(),
+): { state: EconomyState; granted: number } {
+  const today = rewardedToday(state, date);
+  if (today.freeCoins >= REWARDED_FREE_COINS_MAX_PER_DAY) return { state, granted: 0 };
+  return {
+    state: {
+      ...state,
+      coins: state.coins + REWARDED_FREE_COINS_AMOUNT,
+      rewardedDaily: { date: today.date, doubles: today.doubles, freeCoins: today.freeCoins + 1 },
+    },
+    granted: REWARDED_FREE_COINS_AMOUNT,
+  };
+}
+
 /** Monedas extra por cada nivel de experiencia que se sube al ganar. */
 export const LEVEL_UP_COIN_BONUS = 50;
 
@@ -186,6 +290,8 @@ export interface EconomyState {
    * que lo ponga en true; el flag existe para que sea trivial añadirla.
    */
   adsRemoved: boolean;
+  /** Contadores diarios de anuncios con recompensa (duplicados y monedas gratis). */
+  rewardedDaily: RewardedDailyCounts;
 }
 
 export function defaultEconomy(): EconomyState {
@@ -209,6 +315,7 @@ export function defaultEconomy(): EconomyState {
     dailyStreak: defaultDailyStreak(),
     achievements: defaultAchievements(),
     adsRemoved: false,
+    rewardedDaily: defaultRewardedDaily(),
   };
 }
 
@@ -233,6 +340,7 @@ export function migrateEconomy(state: EconomyState, prefs: VisualPrefs): Economy
     bestStreak: Math.max(0, Math.floor(state.bestStreak) || 0),
     xp: Math.max(0, Math.floor(state.xp) || 0),
     adsRemoved: state.adsRemoved === true,
+    rewardedDaily: sanitizeRewardedDaily(state.rewardedDaily),
     ownedCardBacks: unique([
       ...state.ownedCardBacks.filter((id) => knownCardBacks.includes(id)),
       DEFAULT_VISUAL_PREFS.cardBack,
@@ -527,6 +635,10 @@ export function loadEconomy(raw: string | null, prefs: VisualPrefs): EconomyStat
           awarded: Array.isArray(data.awarded) ? data.awarded : [],
           missions: data.missions !== undefined ? (data.missions as MissionsState) : base.missions,
           dailyStreak: sanitizeDailyStreak(data.dailyStreak),
+          rewardedDaily:
+            data.rewardedDaily !== undefined
+              ? sanitizeRewardedDaily(data.rewardedDaily)
+              : base.rewardedDaily,
           achievements:
             data.achievements !== undefined ? sanitizeAchievements(data.achievements) : base.achievements,
         },
@@ -806,6 +918,40 @@ export function claimDailyPrize(amount: number): DailyPrizeClaim {
     streakDays: result.streakDays,
     achievements: achievements.newlyUnlocked,
   };
+}
+
+/** Duplicados con recompensa que quedan hoy (rueda + victorias). */
+export function rewardedDoublesLeftNow(): number {
+  return rewardedDoublesLeft(economy);
+}
+
+/** Monedas gratis de la Tienda que quedan hoy. */
+export function rewardedFreeCoinsLeftNow(): number {
+  return rewardedFreeCoinsLeft(economy);
+}
+
+/**
+ * Duplica una ganancia ya cobrada (premio de la rueda o monedas de una
+ * victoria) tras ver un anuncio rewarded COMPLETO. Solo se llama cuando el
+ * anuncio se completó: si falla o se cierra antes, no se otorga nada.
+ * Devuelve las monedas extra otorgadas (la misma cantidad otra vez), o 0
+ * si no quedaban duplicados hoy.
+ */
+export function claimDoubleReward(baseAmount: number): number {
+  const result = grantDoubleReward(economy, baseAmount);
+  if (result.granted > 0) save(result.state);
+  return result.granted;
+}
+
+/**
+ * Monedas gratis de la Tienda tras ver un anuncio rewarded COMPLETO.
+ * Solo se llama cuando el anuncio se completó. Devuelve las monedas
+ * otorgadas (+50), o 0 si ya se llegó al tope de hoy.
+ */
+export function claimFreeCoinsReward(): number {
+  const result = grantFreeCoinsReward(economy);
+  if (result.granted > 0) save(result.state);
+  return result.granted;
 }
 
 /** Compra un cosmético. Devuelve si se pudo y por qué no, si no se pudo. */

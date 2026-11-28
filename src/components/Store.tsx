@@ -1,14 +1,19 @@
 import { useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Coins, Lock, ShoppingBag, X } from 'lucide-react';
+import { Check, Clapperboard, Coins, Gift, Lock, ShoppingBag, X } from 'lucide-react';
 import { CARD_BACK_IMAGES } from './cagao/CardAssets';
 import BuyConfirmDialog from './BuyConfirmDialog';
 import PlayingCard from './PlayingCard';
 import type { Card } from '@/games/cards';
 import { cardFaceTheme } from '@/lib/cardThemes';
+import { showRewardedAdForReward } from '@/lib/ads';
 import {
   buyCosmetic,
+  claimFreeCoinsReward,
   isOwned,
+  REWARDED_FREE_COINS_AMOUNT,
+  REWARDED_FREE_COINS_MAX_PER_DAY,
+  rewardedFreeCoinsLeft,
   SHOP_ITEMS,
   useEconomy,
   type CosmeticCategory,
@@ -63,6 +68,33 @@ export default function Store({ onClose }: { onClose: () => void }) {
   const [pendingPurchase, setPendingPurchase] = useState<{ id: string; label: string; price: number } | null>(
     null,
   );
+  /** Monedas gratis: anuncio cargando y aviso del último intento. */
+  const [freeCoinsLoading, setFreeCoinsLoading] = useState(false);
+  const [freeCoinsNote, setFreeCoinsNote] = useState<string | null>(null);
+
+  // Monedas gratis con rewarded: +50 por cada anuncio COMPLETO, máx. 5 al
+  // día (tope propio, aparte del de duplicados). Si el anuncio no se
+  // completa no se otorga nada y se puede reintentar.
+  const freeCoinsLeft = rewardedFreeCoinsLeft(economy);
+  const freeCoinsUsed = REWARDED_FREE_COINS_MAX_PER_DAY - freeCoinsLeft;
+  const claimFreeCoins = async () => {
+    if (freeCoinsLoading || freeCoinsLeft <= 0) return;
+    setFreeCoinsLoading(true);
+    setFreeCoinsNote(null);
+    try {
+      const rewarded = await showRewardedAdForReward();
+      if (!rewarded) {
+        setFreeCoinsNote('No se pudo ver el anuncio completo: no se otorgaron monedas.');
+        return;
+      }
+      const granted = claimFreeCoinsReward();
+      setFreeCoinsNote(
+        granted > 0 ? `¡+${granted} monedas!` : 'Ya llegaste al límite de hoy.',
+      );
+    } finally {
+      setFreeCoinsLoading(false);
+    }
+  };
 
   const equippedId = tab === 'cardBack' ? prefs.cardBack : tab === 'table' ? prefs.table : prefs.menu;
   const items = SHOP_ITEMS.filter((item) => item.category === tab);
@@ -146,6 +178,47 @@ export default function Store({ onClose }: { onClose: () => void }) {
             Gana monedas jugando: Casino 100, Tres y Dos 80, Robaíto 70 y Cagao 60. +50 cada día y bonus por racha.
             Solo cambia cómo se ve el juego, nunca te da ventaja.
           </p>
+
+          {/* Monedas gratis con anuncios rewarded: +50 por cada anuncio
+              completo, máx. 5 al día (tope propio, aparte del de duplicar
+              ganancias). Siempre a la vista, antes de las pestañas. */}
+          <div className="mb-3 rounded-xl bg-amber-400/10 p-3 ring-1 ring-amber-300/40">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-extrabold text-amber-50">
+                <Gift className="h-4 w-4 text-amber-300" aria-hidden />
+                Monedas gratis
+              </h3>
+              <span className="shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-xs font-extrabold text-amber-300 ring-1 ring-amber-300/60">
+                {freeCoinsUsed}/{REWARDED_FREE_COINS_MAX_PER_DAY} hoy
+              </span>
+            </div>
+            <p className="mt-1 text-[13px] text-amber-100/80">
+              Mira un anuncio y llévate +{REWARDED_FREE_COINS_AMOUNT} monedas. Máx. {REWARDED_FREE_COINS_MAX_PER_DAY} al día.
+            </p>
+            {freeCoinsNote && (
+              <p role="status" className="mt-2 text-[13px] font-bold text-emerald-300">
+                {freeCoinsNote}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={claimFreeCoins}
+              disabled={freeCoinsLoading || freeCoinsLeft <= 0}
+              className="btn-gold mt-2 flex min-h-[44px] w-full touch-manipulation items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-extrabold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+              aria-label={
+                freeCoinsLeft <= 0
+                  ? 'Monedas gratis: límite de hoy alcanzado'
+                  : `Monedas gratis: ver un anuncio y ganar ${REWARDED_FREE_COINS_AMOUNT} monedas, llevas ${freeCoinsUsed} de ${REWARDED_FREE_COINS_MAX_PER_DAY} hoy`
+              }
+            >
+              <Clapperboard className="h-5 w-5" aria-hidden />
+              {freeCoinsLoading
+                ? 'Cargando anuncio…'
+                : freeCoinsLeft <= 0
+                  ? 'Límite de hoy alcanzado'
+                  : `Ver anuncio · +${REWARDED_FREE_COINS_AMOUNT} monedas`}
+            </button>
+          </div>
 
           <div className="mb-3 flex gap-2" role="tablist" aria-label="Categorías de la tienda">
             {TABS.map(({ id, label }) => (

@@ -24,13 +24,21 @@ const modal = readFileSync('src/components/MissionsAchievementsModal.tsx', 'utf8
 
 describe('punto 1: la rueda diaria cabe sin scroll en horizontal corto', () => {
   it('la rueda se ata a la altura disponible en pantallas cortas (34dvh)', () => {
+    // El ancho se fija con w-[min(...)] y el alto lo deriva aspect-square
+    // del ancho (ver dailyWheel.test.ts): un size-[min(...,100%)] dejaba
+    // el alto en 0 porque el panel tiene altura indefinida y el 100% de
+    // alto se resolvía a `auto`.
     assert.ok(
-      wheel.includes('[@media(max-height:500px)]:size-[min(62vw,34dvh,100%)]'),
+      wheel.includes('[@media(max-height:500px)]:w-[min(62vw,34dvh,100%)]'),
       'DailyWheel: en horizontal corto la rueda mide min(62vw, 34dvh, 100%)',
     );
     assert.ok(
-      wheel.includes('size-[min(62vw,44dvh,100%)]'),
+      wheel.includes('w-[min(62vw,44dvh,100%)]'),
       'DailyWheel: en pantallas altas la rueda sigue a 44dvh, sin superar el ancho del panel',
+    );
+    assert.ok(
+      wheel.includes('aspect-square'),
+      'DailyWheel: el alto de la rueda deriva del ancho con aspect-square',
     );
   });
 

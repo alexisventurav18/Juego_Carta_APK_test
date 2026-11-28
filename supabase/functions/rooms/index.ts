@@ -7,6 +7,7 @@ import {
   type AwardResult,
   type InviteEntry,
   type PlayerProfile,
+  type PrivateTournamentRecord,
   type RankingEntry,
   type RoomPatch,
   type RoomRecord,
@@ -146,6 +147,50 @@ function toTournamentEntry(row: TournamentRow): TournamentEntry {
     wins: row.wins,
     matches: row.matches,
   };
+}
+
+/** Fila de `private_tournaments` tal como la guarda la base de datos. */
+interface PrivateTournamentRow {
+  id: string;
+  code: string;
+  game: string;
+  creator_id: string;
+  creator_name: string;
+  starts_at: string;
+  ends_at: string;
+  created_at: string | null;
+}
+
+function toPrivateTournament(row: PrivateTournamentRow, participantIds: string[]): PrivateTournamentRecord {
+  return {
+    id: row.id,
+    code: row.code,
+    game: row.game as PrivateTournamentRecord['game'],
+    creatorId: row.creator_id,
+    creatorName: row.creator_name,
+    createdAt: row.created_at ? new Date(row.created_at).getTime() : 0,
+    startsAt: new Date(row.starts_at).getTime(),
+    endsAt: new Date(row.ends_at).getTime(),
+    participantIds,
+  };
+}
+
+async function fetchParticipants(tournamentId: string): Promise<string[]> {
+  const { data, error } = await db
+    .from('private_tournament_participants')
+    .select('player_id')
+    .eq('tournament_id', tournamentId)
+    .order('joined_at', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data as { player_id: string }[]).map((r) => r.player_id);
+}
+
+async function loadPrivateTournament(column: 'id' | 'code', value: string): Promise<PrivateTournamentRecord | null> {
+  const { data, error } = await db.from('private_tournaments').select('*').eq(column, value).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const row = data as PrivateTournamentRow;
+  return toPrivateTournament(row, await fetchParticipants(row.id));
 }
 
 async function fetchProfile(column: 'player_id' | 'friend_code', value: string): Promise<PlayerProfile | null> {
@@ -569,6 +614,110 @@ const store: RoomStore = {
       .select('player_id');
     if (error) throw new Error(error.message);
     return (data ?? []).length > 0;
+  },
+
+  async hasClaimedPrize(scope, key, playerId) {
+    const table = scope === 'season' ? 'season_prize_claims' : 'tournament_prize_claims';
+    const column = scope === 'season' ? 'season' : 'tournament_id';
+    const { data, error } = await db.from(table).select('player_id').eq(column, key).eq('player_id', playerId).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data !== null;
+  },
+
+  // Torneos privados con amigos: la tabla de puntos es la misma del torneo
+  // normal (`tournament_entries` con id `priv-<uuid>`); los premios por
+  // partida tienen su propia tabla (ver la migración).
+  async createPrivateTournament(tournament) {
+    const { error } = await db.from('private_tournaments').insert({
+      id: tournament.id,
+      code: tournament.code,
+      game: tournament.game,
+      creator_id: tournament.creatorId,
+      creator_name: tournament.creatorName,
+      starts_at: new Date(tournament.startsAt).toISOString(),
+      ends_at: new Date(tournament.endsAt).toISOString(),
+    });
+    if (error) {
+      if (error.code === UNIQUE_VIOLATION) return 'codeConflict';
+      throw new Error(error.message);
+    }
+    const { error: participantError } = await db
+      .from('private_tournament_participants')
+      .insert({ tournament_id: tournament.id, player_id: tournament.creatorId });
+    if (participantError) {
+      await db.from('private_tournaments').delete().eq('id', tournament.id);
+      throw new Error(participantError.message);
+    }
+    return 'ok';
+  },
+
+  getPrivateTournamentById: (id) => loadPrivateTournament('id', id),
+  getPrivateTournamentByCode: (code) => loadPrivateTournament('code', code),
+
+  async listPrivateTournaments(playerId) {
+    const { data, error } = await db
+      .from('private_tournament_participants')
+      .select('tournament_id')
+      .eq('player_id', playerId);
+    if (error) throw new Error(error.message);
+    const ids = (data as { tournament_id: string }[]).map((r) => r.tournament_id);
+    if (ids.length === 0) return [];
+    const { data: rows, error: rowsError } = await db
+      .from('private_tournaments')
+      .select('*')
+      .in('id', ids)
+      .order('ends_at', { ascending: false });
+    if (rowsError) throw new Error(rowsError.message);
+    const records: PrivateTournamentRecord[] = [];
+    for (const row of (rows ?? []) as PrivateTournamentRow[]) {
+      records.push(toPrivateTournament(row, await fetchParticipants(row.id)));
+    }
+    return records;
+  },
+
+  async joinPrivateTournament(tournamentId, playerId) {
+    const { data, error } = await db.rpc('join_private_tournament', {
+      p_tournament_id: tournamentId,
+      p_player_id: playerId,
+    });
+    if (error) throw new Error(error.message);
+    if (data === 'ok' || data === 'full' || data === 'finished' || data === 'already' || data === 'notFound') return data;
+    throw new Error('Respuesta inesperada del servidor.');
+  },
+
+  async findPrivateTournamentsForMatch(game, playerIds, now) {
+    if (playerIds.length === 0) return [];
+    const { data, error } = await db
+      .from('private_tournament_participants')
+      .select('tournament_id')
+      .in('player_id', playerIds);
+    if (error) throw new Error(error.message);
+    const ids = [...new Set((data as { tournament_id: string }[]).map((r) => r.tournament_id))];
+    if (ids.length === 0) return [];
+    const { data: rows, error: rowsError } = await db
+      .from('private_tournaments')
+      .select('*')
+      .in('id', ids)
+      .eq('game', game)
+      .gt('ends_at', new Date(now).toISOString());
+    if (rowsError) throw new Error(rowsError.message);
+    const records: PrivateTournamentRecord[] = [];
+    for (const row of (rows ?? []) as PrivateTournamentRow[]) {
+      records.push(toPrivateTournament(row, await fetchParticipants(row.id)));
+    }
+    return records;
+  },
+
+  async awardPrivateTournament(awardKey, tournamentId, results) {
+    const { roomId, version } = splitAwardKey(awardKey);
+    const { data, error } = await db.rpc('apply_private_tournament_award', {
+      p_room_id: roomId,
+      p_match_version: version,
+      p_tournament_id: tournamentId,
+      p_results: toAwardJson(results),
+    });
+    if (error) throw new Error(error.message);
+    return data === true;
   },
 
   // Respaldo del progreso en la nube (A+B): la foto del jugador, por id.

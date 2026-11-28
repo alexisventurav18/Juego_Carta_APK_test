@@ -8,6 +8,7 @@ import {
   InterstitialAds,
   interstitialAds,
   maybeShowInterstitialOnMatchExit,
+  REWARDED_AD_UNIT_ID,
   shouldShowInterstitial,
 } from '../src/lib/ads';
 import { defaultEconomy, loadEconomy } from '../src/lib/economy';
@@ -78,6 +79,7 @@ describe('configuración de AdMob', () => {
   it('usa las IDs reales de la cuenta AdMob de Alexis', () => {
     assert.equal(ADMOB_APP_ID, 'ca-app-pub-3081002488082091~4460413663');
     assert.equal(INTERSTITIAL_AD_UNIT_ID, 'ca-app-pub-3081002488082091/2502840875');
+    assert.equal(REWARDED_AD_UNIT_ID, 'ca-app-pub-3081002488082091/5903543186');
   });
 
   it('el cooldown es de 3 minutos', () => {

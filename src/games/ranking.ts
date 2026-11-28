@@ -166,6 +166,92 @@ export interface SeatOutcome {
   outcome: MatchOutcome;
 }
 
+/* ------------------------------------------------------------------ */
+/* Torneos privados con amigos                                         */
+/*                                                                     */
+/* Carrera de puntos como el torneo del fin de semana, pero creada por */
+/* un jugador: un modo, 24/48/72 h, hasta 8 jugadores, premios         */
+/* 500/300/150 pagados por la casa. Los puntos viven en la misma tabla */
+/* `tournament_entries` que el torneo normal, con id `priv-<uuid>`;    */
+/* el reclamo también reutiliza `tournament_prize_claims` (sin clave   */
+/* foránea al torneo del fin de semana). Lo que NO se puede reutilizar */
+/* es `tournament_awards`: su clave es solo (sala, versión), así que   */
+/* una partida que ya premió el torneo del fin de semana no podría     */
+/* premiar además un torneo privado. Por eso los premios por partida   */
+/* de torneos privados tienen su propia tabla (y su propio método en   */
+/* el almacén), con clave (sala, versión, torneo).                     */
+/* ------------------------------------------------------------------ */
+
+/** Máximo de jugadores en un torneo privado (creador incluido). */
+export const PRIVATE_TOURNAMENT_MAX_PLAYERS = 8;
+
+/** Duraciones permitidas de un torneo privado, en horas. */
+export const PRIVATE_TOURNAMENT_DURATIONS_HOURS = [24, 48, 72] as const;
+export type PrivateTournamentDurationHours = (typeof PRIVATE_TOURNAMENT_DURATIONS_HOURS)[number];
+
+/** Una duración es válida solo si es 24, 48 o 72 horas. */
+export function isPrivateTournamentDuration(hours: number): hours is PrivateTournamentDurationHours {
+  return (PRIVATE_TOURNAMENT_DURATIONS_HOURS as readonly number[]).includes(hours);
+}
+
+/** Prefijo de los ids de torneos privados (el resto es un uuid). */
+export const PRIVATE_TOURNAMENT_ID_PREFIX = 'priv-';
+
+/** Id de un torneo privado nuevo: `priv-<uuid>`. */
+export function makePrivateTournamentId(): string {
+  return `${PRIVATE_TOURNAMENT_ID_PREFIX}${crypto.randomUUID()}`;
+}
+
+/** True si ese id es de un torneo privado (y no del fin de semana). */
+export function isPrivateTournamentId(id: string): boolean {
+  return id.startsWith(PRIVATE_TOURNAMENT_ID_PREFIX);
+}
+
+export type PrivateTournamentStatus = 'active' | 'finished';
+
+/** Estado de un torneo privado en ese momento: activo hasta que cierra. */
+export function privateTournamentStatus(now: number, endsAt: number): PrivateTournamentStatus {
+  return now < endsAt ? 'active' : 'finished';
+}
+
+export interface PrivateTournamentCandidate {
+  id: string;
+  game: GameId;
+  endsAt: number;
+  participantIds: string[];
+}
+
+export interface PrivateTournamentAward {
+  tournamentId: string;
+  results: { playerId: string; name: string; avatar?: string; level?: number; points: number; outcome: MatchOutcome }[];
+}
+
+/**
+ * A qué torneos privados les suma puntos una partida terminada, y con qué
+ * jugadores: solo cuentan los torneos del mismo modo, todavía activos, en
+ * los que al menos 2 humanos de la partida sean participantes; y dentro de
+ * cada torneo solo suman los participantes (los demás humanos de la mesa no
+ * reciben puntos de ese torneo). Una victoria puede contar para varios
+ * torneos a la vez si comparten a los dos jugadores y el modo.
+ */
+export function privateTournamentAwardsForMatch(
+  tournaments: PrivateTournamentCandidate[],
+  game: GameId,
+  results: { playerId: string; name: string; avatar?: string; level?: number; points: number; outcome: MatchOutcome }[],
+  now: number,
+): PrivateTournamentAward[] {
+  const awards: PrivateTournamentAward[] = [];
+  for (const tournament of tournaments) {
+    if (tournament.game !== game) continue;
+    if (privateTournamentStatus(now, tournament.endsAt) !== 'active') continue;
+    const participants = new Set(tournament.participantIds);
+    const inTournament = results.filter((r) => participants.has(r.playerId));
+    if (inTournament.length < 2) continue;
+    awards.push({ tournamentId: tournament.id, results: inTournament });
+  }
+  return awards;
+}
+
 /**
  * Quién ganó, empató o perdió una partida terminada, leído del estado real
  * de cada juego:

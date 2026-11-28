@@ -4,6 +4,7 @@ import { useGameSounds } from '@/hooks/useGameSounds';
 import type { XpGain } from '@/lib/experience';
 import { CONFETTI_COLORS } from '../lib/dominicanPalette';
 import CoinRain from './CoinRain';
+import RewardedDoubleButton from './RewardedDoubleButton';
 import XpGainBar from './XpGainBar';
 
 interface VictoryCelebrationProps {
@@ -46,6 +47,10 @@ export default function VictoryCelebration({
 }: VictoryCelebrationProps) {
   const [pieces] = useState(makePieces);
   const { playSound } = useGameSounds();
+  // Duplicado con rewarded de las monedas de esta victoria (una sola vez
+  // por partida) y si el último intento de anuncio no se completó.
+  const [doubled, setDoubled] = useState(0);
+  const [doubleFailed, setDoubleFailed] = useState(false);
 
   // Tintineo de monedas al aparecer la recompensa (la fanfarria la pone la mesa).
   useEffect(() => {
@@ -90,7 +95,40 @@ export default function VictoryCelebration({
         {rewardCoins !== null && rewardCoins > 0 && (
           <p className="end-notice-reward mx-auto flex w-fit items-center gap-2 rounded-full bg-amber-400/20 px-4 py-2 text-base font-extrabold text-amber-300 ring-1 ring-amber-300/60">
             <Coins className="h-5 w-5" aria-hidden />
-            +{rewardCoins} monedas
+            +{rewardCoins + doubled} monedas
+          </p>
+        )}
+        {/* Duplicar las monedas de la victoria viendo un anuncio rewarded
+            completo. Una sola vez por partida; si el anuncio no se completa
+            no se otorga nada y se puede reintentar. Al duplicar, al salir
+            de esta pantalla ya no se muestra además el interstitial. */}
+        {rewardCoins !== null && rewardCoins > 0 && doubled === 0 && (
+          <div className="mx-auto w-full max-w-xs">
+            <RewardedDoubleButton
+              baseAmount={rewardCoins}
+              label="Duplicar recompensa"
+              inResults
+              onResult={(extra, rewarded) => {
+                if (rewarded && extra > 0) {
+                  setDoubled(extra);
+                  setDoubleFailed(false);
+                  playSound('coin');
+                } else if (!rewarded) {
+                  setDoubleFailed(true);
+                }
+              }}
+              className="btn-gold"
+            />
+          </div>
+        )}
+        {doubled > 0 && (
+          <p className="text-sm font-extrabold text-emerald-300" role="status">
+            ¡Duplicado! +{doubled} monedas extra
+          </p>
+        )}
+        {doubleFailed && doubled === 0 && (
+          <p className="text-xs font-bold text-amber-100/70" role="status">
+            No se pudo ver el anuncio completo: no se duplicó nada. Puedes intentarlo de nuevo.
           </p>
         )}
         <XpGainBar xpGain={xpGain} />

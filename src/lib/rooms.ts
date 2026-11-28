@@ -498,3 +498,73 @@ export function tournamentClaim(): Promise<PrizeClaim> {
 export function seasonClaim(): Promise<PrizeClaim> {
   return callRaw<PrizeClaim>({ action: 'season_claim' });
 }
+
+/* ------------------------------------------------------------------ */
+/* Torneos privados con amigos                                         */
+/*                                                                     */
+/* Los puntos los pone el servidor al terminar cada partida online     */
+/* entre dos participantes del mismo torneo y en su modo; el cliente   */
+/* solo pide, muestra y reclama.                                       */
+/* ------------------------------------------------------------------ */
+
+export type PrivateTournamentStatus = 'active' | 'finished';
+
+/** Duraciones que se pueden elegir al crear un torneo privado, en horas. */
+export const PRIVATE_TOURNAMENT_DURATIONS = [24, 48, 72] as const;
+
+/** Un torneo privado tal como lo ve un participante: tabla en vivo y reclamo. */
+export interface PrivateTournamentData {
+  id: string;
+  code: string;
+  game: GameId;
+  creatorName: string;
+  startsAt: number;
+  endsAt: number;
+  status: PrivateTournamentStatus;
+  /** Cuántos jugadores participan (máximo 8). */
+  playerCount: number;
+  entries: TournamentEntry[];
+  /** Mi fila (con mi puesto), o null si aún no tengo puntos. */
+  me: TournamentEntry | null;
+  /** Puedo reclamar el premio: terminó y quedé en el podio sin cobrar. */
+  canClaim: boolean;
+  /** Ya cobré el premio de este torneo. */
+  claimed: boolean;
+}
+
+export interface PrivateTournamentsData {
+  tournaments: PrivateTournamentData[];
+}
+
+/** Mis torneos privados, con su tabla en vivo y si puedo reclamar. */
+export async function privateTournaments(): Promise<PrivateTournamentsData> {
+  const res = await callRaw<PrivateTournamentsData>({ action: 'private_tournaments' });
+  return {
+    tournaments: (Array.isArray(res?.tournaments) ? res.tournaments : []).filter(
+      (tournament): tournament is PrivateTournamentData =>
+        !!tournament && typeof tournament.id === 'string' && typeof tournament.code === 'string',
+    ),
+  };
+}
+
+/** Crea un torneo privado en ese modo y con esa duración (24, 48 o 72 h). */
+export function createPrivateTournament(
+  game: GameId,
+  durationHours: number,
+): Promise<{ tournament: PrivateTournamentData }> {
+  return callRaw<{ tournament: PrivateTournamentData }>({
+    action: 'private_tournament_create',
+    game,
+    durationHours,
+  });
+}
+
+/** Me uno a un torneo privado con su código de 6 caracteres. */
+export function joinPrivateTournament(code: string): Promise<{ tournament: PrivateTournamentData }> {
+  return callRaw<{ tournament: PrivateTournamentData }>({ action: 'private_tournament_join', code });
+}
+
+/** Reclama el premio de un torneo privado terminado, si quedé en el podio. */
+export function claimPrivateTournament(tournamentId: string): Promise<PrizeClaim> {
+  return callRaw<PrizeClaim>({ action: 'private_tournament_claim', tournamentId });
+}
