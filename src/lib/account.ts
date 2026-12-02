@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
-import { getPlayerId, restoreIdentity } from './identity';
+import { extractAccountPhotoUrl } from '../games/photoUrl';
+import { getAccountPhotoUrl, getPlayerId, restoreIdentity, storeAccountPhotoUrl } from './identity';
 import { applySnapshot, downloadProgress } from './progress';
 import { callRawDirect } from './rooms';
 import { supabase } from './supabase';
@@ -147,13 +148,36 @@ export function hasChosenLocalOnly(): boolean {
 
 export function chooseLocalOnly(): void {
   writeStorage(LOCAL_ONLY_KEY, '1');
+  // Sin cuenta no hay foto que mostrar: se borra la copia local (si la
+  // sesión sigue viva, el próximo refresco la recupera sola).
+  storeAccountPhotoUrl(null);
 }
 
 export function clearLocalOnlyChoice(): void {
   writeStorage(LOCAL_ONLY_KEY, null);
 }
 
-/** Access token de la sesión de Supabase, o null si no hay sesión. */
+/**
+ * Refresca la foto de perfil desde la sesión de Supabase: Google la trae
+ * en `avatar_url` y Facebook en `picture` (ver `extractAccountPhotoUrl`).
+ * Sin sesión no hay nada que refrescar y se deja lo guardado como está;
+ * con sesión pero sin foto (correo, o el proveedor no la dio) se borra la
+ * copia local. No va en el progreso en la nube: al restaurar en otro
+ * teléfono la sesión existe ahí también y se refresca sola. Nunca lanza.
+ */
+export async function refreshAccountPhoto(): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    // Sin sesión no hay nada que refrescar: vale lo guardado (al cerrar
+    // sesión o desvincular ya se borró).
+    if (!data.session) return getAccountPhotoUrl();
+    const photo = extractAccountPhotoUrl(data.session.user?.user_metadata);
+    storeAccountPhotoUrl(photo);
+    return photo;
+  } catch {
+    return getAccountPhotoUrl();
+  }
+}
 export async function getAccessToken(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.access_token ?? null;
@@ -198,6 +222,8 @@ export async function afterSignIn(): Promise<
 > {
   const status = await fetchAccountStatus();
   if (!status) return { step: 'no-session' };
+  // La foto de la cuenta queda guardada en este teléfono (ver refreshAccountPhoto).
+  await refreshAccountPhoto();
   if (!status.linked) return { step: 'link-available' };
   if (status.playerId === getPlayerId()) {
     if (status.provider) {
@@ -306,6 +332,7 @@ export async function linkCurrentIdentity(): Promise<LinkedAccount> {
   const link: LinkedAccount = { provider: data.provider, email: data.email, linkedAt: Date.now() };
   writeLinkState(link);
   clearLocalOnlyChoice();
+  await refreshAccountPhoto();
   return link;
 }
 
@@ -328,6 +355,7 @@ export async function restoreFromAccount(): Promise<boolean> {
   if (!restoreIdentity(data.playerId, data.key)) return false;
   writeLinkState({ provider: data.provider, email: data.email, linkedAt: Date.now() });
   clearLocalOnlyChoice();
+  await refreshAccountPhoto();
   // La foto de la nube llega con la identidad nueva (reutiliza el flujo de siempre).
   try {
     const copy = await downloadProgress();
@@ -344,10 +372,12 @@ export async function unlinkAccount(): Promise<void> {
   if (!token) throw new Error('No hay sesión activa.');
   await callRawDirect({ action: 'unlink_account', accessToken: token });
   clearLinkState();
+  storeAccountPhotoUrl(null);
 }
 
 /** Cierra la sesión de Supabase en este teléfono (el vínculo en el servidor sigue; al entrar se recupera). */
 export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
   clearLinkState();
+  storeAccountPhotoUrl(null);
 }

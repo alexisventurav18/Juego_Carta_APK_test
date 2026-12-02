@@ -226,7 +226,7 @@ async function copyText(text: string): Promise<void> {
 function PlayerRow({ player, index, isMe, compact }: { player: Player; index: number; isMe: boolean; compact: boolean }) {
   return (
     <li className="room-waiting-player-row flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg bg-black/25 px-2 py-1 ring-1 ring-amber-200/15 sm:min-h-[44px] sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-1.5">
-      <Avatar code={resolveAvatarCode(player, isMe)} className="h-7 w-7 shrink-0 border-2 border-amber-900/70 sm:h-8 sm:w-8" />
+      <Avatar code={resolveAvatarCode(player, isMe)} photoUrl={player.photoUrl} className="h-7 w-7 shrink-0 border-2 border-amber-900/70 sm:h-8 sm:w-8" />
       <span className="min-w-0 flex-1 truncate text-xs font-bold text-amber-50 sm:text-sm">{player.name}</span>
       {index === 0 && !compact && <span className="shrink-0 rounded-md bg-amber-400/20 px-1 py-0.5 text-[9px] font-bold text-amber-200 sm:px-1.5 sm:text-[10px]">Anfitrión</span>}
       {isMe && <span className="shrink-0 text-[10px] font-bold text-lime-400 sm:text-xs">Tú</span>}

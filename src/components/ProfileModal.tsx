@@ -1,13 +1,39 @@
+import { useEffect, useState } from 'react';
 import { BarChart3, Coins, Flame, KeyRound, Pencil, Star, Trophy, X } from 'lucide-react';
 import { GAMES } from '@/games';
 import type { GameId } from '@/games/shared';
+import { refreshAccountPhoto } from '@/lib/account';
 import type { EconomyState } from '@/lib/economy';
 import { levelFromXp, MAX_LEVEL } from '@/lib/experience';
+import { getAccountPhotoUrl, getShowPhotoToOthers, setShowPhotoToOthers } from '@/lib/identity';
 import { getSyncStatus } from '@/lib/progress';
 import AccountSection from './AccountSection';
 import Avatar from './avatar/Avatar';
 
 const GAME_ORDER: GameId[] = ['casino', 'tresydos', 'cagao', 'robaito'];
+
+/** Interruptor accesible con el aspecto de madera y dorado del resto de la app (ver OptionsModal). */
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-7 w-12 shrink-0 touch-manipulation rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 ${
+        checked ? 'bg-amber-400' : 'bg-black/50 ring-1 ring-amber-200/30'
+      }`}
+    >
+      <span
+        aria-hidden
+        className={`absolute left-0 top-0.5 h-6 w-6 rounded-full shadow transition-transform ${
+          checked ? 'translate-x-[22px] bg-amber-950' : 'translate-x-0.5 bg-amber-100'
+        }`}
+      />
+    </button>
+  );
+}
 
 interface ProfileModalProps {
   economy: EconomyState;
@@ -25,6 +51,27 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
   const level = levelFromXp(economy.xp);
   const isMaxLevel = level.level >= MAX_LEVEL;
   const sync = getSyncStatus();
+  // Foto de la cuenta vinculada (Google/Facebook): se refresca desde la
+  // sesión al abrir el perfil; sin cuenta vinculada no hay foto y el
+  // avatar SVG sigue siendo la foto de perfil.
+  const [photoUrl, setPhotoUrl] = useState<string | null>(() => getAccountPhotoUrl());
+  // Mostrar mi foto a los demás jugadores: OFF por defecto (en salas
+  // públicas la verían desconocidos). Solo se ofrece si hay foto.
+  const [showPhoto, setShowPhoto] = useState<boolean>(() => getShowPhotoToOthers());
+  useEffect(() => {
+    let cancelled = false;
+    void refreshAccountPhoto().then((photo) => {
+      if (!cancelled) setPhotoUrl(photo);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toggleShowPhoto = (value: boolean) => {
+    setShowPhoto(value);
+    setShowPhotoToOthers(value);
+  };
 
   return (
     <div
@@ -43,7 +90,7 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
         </button>
 
         <div className="profile-header flex items-center gap-3">
-          <Avatar code={avatar} className="profile-avatar h-16 w-16 border-2 border-amber-900/70" />
+          <Avatar code={avatar} photoUrl={photoUrl ?? undefined} className="profile-avatar h-16 w-16 border-2 border-amber-900/70" />
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-lg font-extrabold text-amber-50">
               <BarChart3 className="h-5 w-5 shrink-0 text-amber-300" aria-hidden />
@@ -63,6 +110,19 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
             Avatar
           </button>
         </div>
+
+        {photoUrl && (
+          <div className="profile-photo flex items-center gap-3 rounded-xl bg-black/25 px-3 py-3 ring-1 ring-amber-200/15">
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="text-sm font-bold text-amber-50">Mostrar mi foto a los demás jugadores</p>
+              <p className="text-[11px] text-amber-100/65">
+                Con el interruptor apagado solo la ves tú; al activarlo tu foto de Google o Facebook se ve en la mesa,
+                en Amigos y en el Ranking. En salas públicas la verían desconocidos.
+              </p>
+            </div>
+            <Switch checked={showPhoto} onChange={toggleShowPhoto} label="Mostrar mi foto a los demás jugadores" />
+          </div>
+        )}
 
         <div className="profile-level space-y-2 rounded-xl bg-black/25 px-3 py-3 ring-1 ring-amber-200/15">
           <p className="flex items-center justify-between">

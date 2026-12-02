@@ -15,7 +15,7 @@ import { getEconomy } from '@/lib/economy';
 import { leaveConfirmContent } from '@/lib/leaveConfirm';
 import ConfirmDialog from './ConfirmDialog';
 import { levelFromXp } from '@/lib/experience';
-import { getMyAvatar } from '@/lib/identity';
+import { getMyAvatar, getShareablePhotoUrl } from '@/lib/identity';
 import CagaoTable from './CagaoTable';
 import CasinoTable from './CasinoTable';
 import RobaitoTable from './robaito/RobaitoTable';
@@ -48,7 +48,7 @@ export default function OfflineBotGame({ game, playerName, playerCount, onLeave 
     () =>
       createSoloPlayers(
         game,
-        { id: 'local-human', name: playerName, avatar: getMyAvatar(), level: humanLevel },
+        { id: 'local-human', name: playerName, avatar: getMyAvatar(), photoUrl: getShareablePhotoUrl(), level: humanLevel },
         playerCount,
         () => botLevelFor(humanLevel),
       ),

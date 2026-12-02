@@ -1,4 +1,5 @@
 import { isAvatarCode } from './avatar';
+import { isValidPhotoUrl } from './photoUrl';
 import {
   accountStatus,
   linkAccount,
@@ -194,6 +195,12 @@ export interface PlayerProfile {
   playerId: string;
   name: string;
   avatar?: string;
+  /**
+   * Foto de perfil que el jugador eligió mostrar (ver `Player.photoUrl`):
+   * solo se guarda cuando el cliente la envía (interruptor activado); si
+   * no la envía, se conserva la última compartida (ver `saveProfile`).
+   */
+  photoUrl?: string;
   level?: number;
   keyHash: string;
   friendCode: string;
@@ -204,6 +211,7 @@ export interface RankingEntry {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
   points: number;
   wins: number;
@@ -219,6 +227,7 @@ export interface FriendEntry {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
   online: boolean;
   /** Código de la sala donde está (en espera o jugando), o null si no está en ninguna. */
@@ -229,6 +238,7 @@ export interface FriendRequestEntry {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
 }
 
@@ -244,6 +254,7 @@ export interface TournamentEntry {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
   points: number;
   wins: number;
@@ -289,6 +300,7 @@ export interface AwardResult {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
   points: number;
   outcome: MatchOutcome;
@@ -300,9 +312,9 @@ interface Auth {
 }
 
 export type RoomRequest =
-  | ({ action: 'create'; game: GameId; solo?: boolean; name: string; avatar?: string; level?: number } & Auth)
-  | ({ action: 'join'; code: string; name: string; avatar?: string; level?: number } & Auth)
-  | ({ action: 'quickplay'; game: GameId; name: string; avatar?: string; level?: number } & Auth)
+  | ({ action: 'create'; game: GameId; solo?: boolean; name: string; avatar?: string; photoUrl?: string; level?: number } & Auth)
+  | ({ action: 'join'; code: string; name: string; avatar?: string; photoUrl?: string; level?: number } & Auth)
+  | ({ action: 'quickplay'; game: GameId; name: string; avatar?: string; photoUrl?: string; level?: number } & Auth)
   | ({ action: 'leave'; roomId: string } & Auth)
   | ({ action: 'abandon'; roomId: string } & Auth)
   | ({ action: 'rematch'; roomId: string } & Auth)
@@ -460,6 +472,15 @@ function readAvatar(req: Record<string, unknown>): string | undefined {
 }
 
 /**
+ * La foto de perfil es opcional y fail-soft como el avatar y el nivel: si
+ * falta o no pasa la lista permitida se descarta SIN rechazar la acción
+ * (un cliente viejo no la envía y un enlace roto no debe tumbar la sala).
+ */
+function readPhotoUrl(req: Record<string, unknown>): string | undefined {
+  return isValidPhotoUrl(req.photoUrl) ? req.photoUrl : undefined;
+}
+
+/**
  * El nivel es opcional: si falta o no es un entero entre 1 y 100 se ignora
  * sin rechazar nada (un cliente viejo no lo envía y su placa no muestra
  * insignia). El cliente no puede inventarse un nivel mayor que el máximo.
@@ -471,12 +492,19 @@ function readLevel(req: Record<string, unknown>): number | undefined {
     : undefined;
 }
 
-/** Jugador humano tal como se guarda en la sala: nombre, avatar y nivel si son válidos. */
-function buildHuman(auth: Auth, name: string, avatar: string | undefined, level: number | undefined): Player {
+/** Jugador humano tal como se guarda en la sala: nombre, avatar, foto y nivel si son válidos. */
+function buildHuman(
+  auth: Auth,
+  name: string,
+  avatar: string | undefined,
+  level: number | undefined,
+  photoUrl?: string,
+): Player {
   return {
     id: auth.playerId,
     name,
     ...(avatar ? { avatar } : {}),
+    ...(photoUrl ? { photoUrl } : {}),
     ...(level !== undefined ? { level } : {}),
   };
 }
@@ -486,6 +514,7 @@ function profileToEntry(profile: PlayerProfile): FriendRequestEntry {
     playerId: profile.playerId,
     name: profile.name,
     ...(profile.avatar ? { avatar: profile.avatar } : {}),
+    ...(profile.photoUrl ? { photoUrl: profile.photoUrl } : {}),
     ...(profile.level !== undefined ? { level: profile.level } : {}),
   };
 }
@@ -536,7 +565,12 @@ async function checkProfileKey(store: RoomStore, playerId: string, keyHash: stri
   }
 }
 
-/** Crea el perfil (o actualiza nombre/avatar/nivel); reintenta si el código de amigo choca con otro. */
+/**
+ * Crea el perfil (o actualiza nombre/avatar/nivel); reintenta si el código de amigo choca con otro.
+ * La foto solo se actualiza cuando el cliente la envía (interruptor
+ * activado): si no viene, se conserva la última compartida, para no
+ * borrarla cada vez que el jugador entra sin compartirla.
+ */
 async function saveProfile(
   store: RoomStore,
   auth: Auth,
@@ -544,12 +578,14 @@ async function saveProfile(
   name: string,
   avatar: string | undefined,
   level: number | undefined,
+  photoUrl?: string,
 ): Promise<void> {
   for (let attempt = 0; attempt < FRIEND_CODE_ATTEMPTS; attempt++) {
     const result = await store.upsertProfile({
       playerId: auth.playerId,
       name,
       avatar,
+      ...(photoUrl ? { photoUrl } : {}),
       level,
       keyHash,
       friendCode: makeFriendCode(),
@@ -572,9 +608,10 @@ async function saveProfileBestEffort(
   name: string,
   avatar: string | undefined,
   level: number | undefined,
+  photoUrl?: string,
 ): Promise<void> {
   try {
-    await saveProfile(store, auth, keyHash, name, avatar, level);
+    await saveProfile(store, auth, keyHash, name, avatar, level, photoUrl);
   } catch (err) {
     console.error('No se pudo guardar el perfil del jugador', err);
   }
@@ -613,6 +650,7 @@ async function awardMatchResults(
         playerId: player.id,
         name: player.name,
         avatar: player.avatar,
+        photoUrl: player.photoUrl,
         level: player.level,
         points: pointsFor(room.game, outcome),
         outcome,
@@ -710,14 +748,15 @@ async function create(store: RoomStore, req: Record<string, unknown>): Promise<R
   await checkProfileKey(store, auth.playerId, keyHash);
   const avatar = readAvatar(req);
   const level = readLevel(req);
-  const human = buildHuman(auth, name, avatar, level);
+  const photoUrl = readPhotoUrl(req);
+  const human = buildHuman(auth, name, avatar, level, photoUrl);
   // Contra bots, los bots se sientan cerca de tu nivel (±5).
   const players = req.solo === true ? createSoloPlayers(game, human, GAMES[game].soloPlayerCount, () => botLevelFor(human.level ?? 1)) : [human];
   const stored = await store.create(
     { game, status: 'waiting', players, isPublic: false, createdAt: Date.now() },
     { state: null, keys: { [auth.playerId]: keyHash } },
   );
-  await saveProfileBestEffort(store, auth, keyHash, name, avatar, level);
+  await saveProfileBestEffort(store, auth, keyHash, name, avatar, level, photoUrl);
   return { ok: true, room: toView(stored, 0) };
 }
 
@@ -730,6 +769,7 @@ async function join(store: RoomStore, req: Record<string, unknown>): Promise<Roo
   await checkProfileKey(store, auth.playerId, keyHash);
   const avatar = readAvatar(req);
   const level = readLevel(req);
+  const photoUrl = readPhotoUrl(req);
 
   for (let attempt = 0; attempt < JOIN_ATTEMPTS; attempt++) {
     const stored = await store.findByCode(code);
@@ -737,17 +777,17 @@ async function join(store: RoomStore, req: Record<string, unknown>): Promise<Roo
     const { room, secret } = stored;
     if (room.players.some((p) => p.id === auth.playerId)) {
       const seat = await authenticate(stored, auth);
-      await saveProfileBestEffort(store, auth, keyHash, name, avatar, level);
+      await saveProfileBestEffort(store, auth, keyHash, name, avatar, level, photoUrl);
       await bestEffort(store.acceptInvite(code, auth.playerId));
       return { ok: true, room: toView(stored, seat) };
     }
     if (room.status !== 'waiting') throw new RoomError('Esa partida ya empezó.');
     if (room.players.length >= GAMES[room.game].maxPlayers) throw new RoomError('La sala está llena.');
-    const players = [...room.players, buildHuman(auth, name, avatar, level)];
+    const players = [...room.players, buildHuman(auth, name, avatar, level, photoUrl)];
     const keys = { ...secret.keys, [auth.playerId]: keyHash };
     const result = await commit(store, stored, { players, keys }, players.length - 1);
     if (result.ok) {
-      await saveProfileBestEffort(store, auth, keyHash, name, avatar, level);
+      await saveProfileBestEffort(store, auth, keyHash, name, avatar, level, photoUrl);
       await bestEffort(store.acceptInvite(code, auth.playerId));
       return result;
     }
@@ -770,10 +810,11 @@ async function quickplay(store: RoomStore, req: Record<string, unknown>): Promis
   await checkProfileKey(store, auth.playerId, keyHash);
   const avatar = readAvatar(req);
   const level = readLevel(req);
-  const human = buildHuman(auth, name, avatar, level);
+  const photoUrl = readPhotoUrl(req);
+  const human = buildHuman(auth, name, avatar, level, photoUrl);
   const now = Date.now();
   const done = async (result: RoomResponse): Promise<RoomResponse> => {
-    if (result.ok) await saveProfileBestEffort(store, auth, keyHash, name, avatar, level);
+    if (result.ok) await saveProfileBestEffort(store, auth, keyHash, name, avatar, level, photoUrl);
     return result;
   };
 
@@ -1170,6 +1211,7 @@ async function inviteFriend(store: RoomStore, req: Record<string, unknown>): Pro
     id: auth.playerId,
     name: profile.name,
     ...(profile.avatar ? { avatar: profile.avatar } : {}),
+    ...(profile.photoUrl ? { photoUrl: profile.photoUrl } : {}),
     ...(profile.level !== undefined ? { level: profile.level } : {}),
   };
   const stored = await store.create(

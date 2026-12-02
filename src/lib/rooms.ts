@@ -1,7 +1,7 @@
 import type { GameState } from '@/games';
 import type { GameId, Player } from '@/games/shared';
 import { serverErrorMessage } from './functionsError';
-import { getPlayerId, getPlayerKey } from './identity';
+import { getPlayerId, getPlayerKey, getShareablePhotoUrl } from './identity';
 import { isValidChatPayload, ROOM_CHAT_EVENT, type RoomChatMessage } from './roomChat';
 import { isValidRematchInvite, ROOM_REMATCH_INVITE_EVENT, type RematchInvite } from './roomRematch';
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from './supabase';
@@ -126,20 +126,30 @@ async function call(body: Record<string, unknown>): Promise<RoomRow> {
 }
 
 export function createRoom(game: GameId, player: Player): Promise<RoomRow> {
-  return call({ action: 'create', game, name: player.name, avatar: player.avatar, level: player.level });
+  return call({ action: 'create', game, name: player.name, avatar: player.avatar, level: player.level, ...photoField() });
 }
 
 export function createSoloRoom(game: GameId, player: Player): Promise<RoomRow> {
-  return call({ action: 'create', game, solo: true, name: player.name, avatar: player.avatar, level: player.level });
+  return call({ action: 'create', game, solo: true, name: player.name, avatar: player.avatar, level: player.level, ...photoField() });
 }
 
 export function joinRoom(code: string, player: Player): Promise<RoomRow> {
-  return call({ action: 'join', code, name: player.name, avatar: player.avatar, level: player.level });
+  return call({ action: 'join', code, name: player.name, avatar: player.avatar, level: player.level, ...photoField() });
 }
 
 /** Matchmaking: entra en una sala pública en espera de ese juego o crea una. */
 export function quickplayRoom(game: GameId, player: Player): Promise<RoomRow> {
-  return call({ action: 'quickplay', game, name: player.name, avatar: player.avatar, level: player.level });
+  return call({ action: 'quickplay', game, name: player.name, avatar: player.avatar, level: player.level, ...photoField() });
+}
+
+/**
+ * Foto de perfil para la acción de sala: solo se envía si hay foto
+ * vinculada Y el interruptor está activado (ver `getShareablePhotoUrl`);
+ * con el interruptor apagado no se envía nada y el servidor no la ve.
+ */
+function photoField(): { photoUrl: string } | Record<string, never> {
+  const photoUrl = getShareablePhotoUrl();
+  return photoUrl ? { photoUrl } : {};
 }
 
 /** Salir de una sala en espera (si queda vacía, se borra). */
@@ -283,6 +293,7 @@ export interface RankingEntry {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
   points: number;
   wins: number;
@@ -316,6 +327,7 @@ export interface FriendEntry {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
   online: boolean;
   inRoom: boolean;
@@ -326,6 +338,7 @@ export interface FriendRequestEntry {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
 }
 
@@ -392,6 +405,7 @@ export interface FriendSearchResult {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
   /** Su código de amigo. */
   code: string;
@@ -453,6 +467,7 @@ export interface TournamentEntry {
   playerId: string;
   name: string;
   avatar?: string;
+  photoUrl?: string;
   level?: number;
   points: number;
   wins: number;

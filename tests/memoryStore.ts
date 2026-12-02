@@ -99,7 +99,14 @@ export class MemoryStore implements RoomStore {
     if (!existing && [...this.profiles.values()].some((p) => p.friendCode === profile.friendCode)) {
       return 'codeConflict';
     }
-    this.profiles.set(profile.playerId, { ...profile, friendCode: existing?.friendCode ?? profile.friendCode });
+    // La foto se conserva si el cliente no la envía (interruptor apagado):
+    // solo se actualiza cuando viene en el perfil (ver saveProfile).
+    this.profiles.set(profile.playerId, {
+      ...existing,
+      ...profile,
+      ...(profile.photoUrl === undefined && existing?.photoUrl ? { photoUrl: existing.photoUrl } : {}),
+      friendCode: existing?.friendCode ?? profile.friendCode,
+    });
     return 'ok';
   }
 
@@ -115,6 +122,7 @@ export class MemoryStore implements RoomStore {
           playerId: r.playerId,
           name: r.name,
           avatar: r.avatar,
+          photoUrl: r.photoUrl,
           level: r.level,
           points: 0,
           wins: 0,
@@ -123,6 +131,8 @@ export class MemoryStore implements RoomStore {
         };
         row.name = r.name;
         row.avatar = r.avatar;
+        // La foto se conserva si la partida no trajo (interruptor apagado).
+        if (r.photoUrl) row.photoUrl = r.photoUrl;
         row.level = r.level;
         row.points += r.points;
         if (r.outcome === 'win') row.wins += 1;
@@ -143,6 +153,7 @@ export class MemoryStore implements RoomStore {
         playerId: r.playerId,
         name: r.name,
         avatar: r.avatar,
+        photoUrl: r.photoUrl,
         level: r.level,
         points: 0,
         wins: 0,
@@ -150,6 +161,8 @@ export class MemoryStore implements RoomStore {
       };
       row.name = r.name;
       row.avatar = r.avatar;
+      // La foto se conserva si la partida no trajo (interruptor apagado).
+      if (r.photoUrl) row.photoUrl = r.photoUrl;
       row.level = r.level;
       row.points += r.points;
       if (r.outcome === 'win') row.wins += 1;

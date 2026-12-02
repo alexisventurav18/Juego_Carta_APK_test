@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Coins, Copy, Gift, Loader2, Play, Plus, Star, Trophy, UserPlus, Users, X } from 'lucide-react';
 import { GAMES } from '@/games';
+import { avatarFromSeed } from '@/games/avatar';
 import type { GameId } from '@/games/shared';
 import { copyText } from '@/lib/clipboard';
 import { claimPrize } from '@/lib/economy';
@@ -591,8 +592,8 @@ function TournamentRow({ entry, rank, isMe }: { entry: TournamentEntry; rank: nu
       <span className={`w-8 shrink-0 text-center text-sm font-extrabold ${rank <= 3 ? 'text-amber-300' : 'text-amber-100/70'}`}>
         {rank > 0 ? `#${rank}` : '—'}
       </span>
-      {entry.avatar ? (
-        <Avatar code={entry.avatar} className="h-8 w-8 shrink-0 border border-amber-900/70" />
+      {entry.photoUrl || entry.avatar ? (
+        <Avatar code={entry.avatar ?? avatarFromSeed(entry.playerId)} photoUrl={entry.photoUrl} className="h-8 w-8 shrink-0 border border-amber-900/70" />
       ) : (
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-amber-400/20 text-sm font-extrabold text-amber-300">
           {(entry.name || '?').charAt(0).toUpperCase()}

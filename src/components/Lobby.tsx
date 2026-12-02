@@ -3,7 +3,8 @@ import { BookOpen, Bot, Coins, DoorOpen, Flame, Gift, Globe, GraduationCap, Maxi
 import { GAMES } from '@/games';
 import type { GameId, Player } from '@/games/shared';
 import { createRoom, friendsList, joinRoom, leaveRoom, quickplayRoom, tournamentInfo, type TournamentData } from '@/lib/rooms';
-import { getMyAvatar, getPlayerId, getStoredName, hasChosenAvatar, resetPlayerIdentity, storeAvatar, storeName } from '@/lib/identity';
+import { getAccountPhotoUrl, getMyAvatar, getPlayerId, getStoredName, hasChosenAvatar, resetPlayerIdentity, storeAvatar, storeName } from '@/lib/identity';
+import { refreshAccountPhoto } from '@/lib/account';
 import { isDailyAvailableNow, useEconomy } from '@/lib/economy';
 import { levelFromXp, MAX_LEVEL } from '@/lib/experience';
 import { ACHIEVEMENTS, unclaimedAchievementRewards } from '@/lib/achievements';
@@ -128,6 +129,9 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
   const streakDays = economy.dailyStreak.days;
   const [avatar, setAvatar] = useState(getMyAvatar);
   const [avatarChosen, setAvatarChosen] = useState(hasChosenAvatar);
+  // Foto de la cuenta vinculada (Google/Facebook), si la hay: se refresca
+  // desde la sesión al entrar al menú (ver refreshAccountPhoto).
+  const [photoUrl, setPhotoUrl] = useState<string | null>(() => getAccountPhotoUrl());
   const [busy, setBusy] = useState<'create' | 'join' | 'quickplay' | null>(null);
   // Marca de la búsqueda en curso: si cambia, la búsqueda se canceló y su
   // resultado (llegue tarde o no) se descarta en lugar de entrar a la sala.
@@ -148,6 +152,9 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
   // sigue funcionando sin conexión, como siempre.
   useEffect(() => {
     let cancelled = false;
+    void refreshAccountPhoto().then((photo) => {
+      if (!cancelled) setPhotoUrl(photo);
+    });
     void friendsList()
       .then((list) => {
         if (!cancelled) setFriendsBadge(list.pendingIn.length + list.invites.length);
@@ -301,6 +308,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
     resetPlayerIdentity();
     setAvatar(getMyAvatar());
     setAvatarChosen(false);
+    setPhotoUrl(null);
     setName('');
     setCode('');
     setError(null);
@@ -353,7 +361,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                 title="Editar mi avatar"
                 className="relative shrink-0 touch-manipulation rounded-full transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 active:scale-95"
               >
-                <Avatar code={avatar} className="h-[clamp(28px,8dvh,38px)] w-[clamp(28px,8dvh,38px)] border-2 border-amber-900/70" />
+                <Avatar code={avatar} photoUrl={photoUrl ?? undefined} className="h-[clamp(28px,8dvh,38px)] w-[clamp(28px,8dvh,38px)] border-2 border-amber-900/70" />
                 <span
                   aria-hidden
                   className={`absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full ring-1 ring-amber-950/60 ${
@@ -732,7 +740,11 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
           economy={economy}
           avatar={avatar}
           name={name}
-          onClose={() => setProfileOpen(false)}
+          onClose={() => {
+            setProfileOpen(false);
+            // Al vincular dentro del perfil, la foto cambia: releerla.
+            setPhotoUrl(getAccountPhotoUrl());
+          }}
           onEditAvatar={() => {
             setProfileOpen(false);
             setEditorOpen(true);

@@ -482,6 +482,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
       seat={s}
       name={state.players[s].name}
       avatar={resolveAvatarCode(state.players[s], s === seat)}
+      photoUrl={state.players[s].photoUrl}
       count={dealtCount(s)}
       isTurn={playing && !deal.dealing && state.turn === s}
       isVictim={false}
@@ -675,6 +676,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
         <SeatPlaque
           name={state.players[seat].name}
           avatar={resolveAvatarCode(state.players[seat], true)}
+          photoUrl={state.players[seat].photoUrl}
           isTurn={myTurn}
           out={false}
           isMe

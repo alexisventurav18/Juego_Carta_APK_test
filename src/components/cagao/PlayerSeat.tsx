@@ -9,6 +9,8 @@ interface SeatPlaqueProps {
   name: string;
   /** Código del avatar que se muestra como foto de perfil. */
   avatar: string;
+  /** Foto de la cuenta vinculada, si el jugador eligió mostrarla (si falla, el avatar SVG). */
+  photoUrl?: string;
   isTurn: boolean;
   /** Le están robando a este jugador ahora. */
   isVictim?: boolean;
@@ -73,7 +75,7 @@ function LevelBadge({ level, compact = false }: { level: number; compact?: boole
 }
 
 /** Placa de madera con el avatar. Cuando es su turno se ilumina en dorado. */
-export function SeatPlaque({ name, avatar, isTurn, isVictim, out, isMe, compact = false, tag, team, packetCount, level }: SeatPlaqueProps) {
+export function SeatPlaque({ name, avatar, photoUrl, isTurn, isVictim, out, isMe, compact = false, tag, team, packetCount, level }: SeatPlaqueProps) {
   const plaqueStyle: CSSProperties | undefined = team
     ? { boxShadow: `inset 0 0 0 2px ${team.main}, inset 0 -4px 8px rgb(0 0 0 / 0.45), 0 3px 8px rgb(0 0 0 / 0.5)` }
     : undefined;
@@ -99,6 +101,7 @@ export function SeatPlaque({ name, avatar, isTurn, isVictim, out, isMe, compact 
       <div className={`flex min-w-0 items-center overflow-hidden ${compact ? 'gap-1' : 'gap-1.5'}`}>
         <Avatar
           code={avatar}
+          photoUrl={photoUrl}
           className={`relative ${compact ? 'h-[clamp(18px,4.6dvh,26px)] w-[clamp(18px,4.6dvh,26px)]' : 'h-[clamp(22px,7dvh,40px)] w-[clamp(22px,7dvh,40px)]'} shrink-0 border-2 ${
             isTurn ? 'border-yellow-300' : isVictim ? 'border-rose-300' : 'border-amber-900/70'
           }`}
@@ -150,6 +153,8 @@ interface PlayerSeatProps {
   seat: number;
   name: string;
   avatar: string;
+  /** Foto de la cuenta vinculada, si el jugador eligió mostrarla (si falla, el avatar SVG). */
+  photoUrl?: string;
   count: number;
   isTurn: boolean;
   isVictim: boolean;
@@ -183,6 +188,7 @@ export default function PlayerSeat({
   seat,
   name,
   avatar,
+  photoUrl,
   count,
   isTurn,
   isVictim,
@@ -239,14 +245,14 @@ export default function PlayerSeat({
           className="stacked-seat flex min-w-0 flex-col items-center justify-center gap-1"
           style={{ '--oh-s': 'calc(var(--oh) * 0.65)' } as CSSProperties}
         >
-          <SeatPlaque name={name} avatar={avatar} isTurn={isTurn} isVictim={isVictim} out={out} tag={tag} team={team} packetCount={packetCount} level={level} compact />
+          <SeatPlaque name={name} avatar={avatar} photoUrl={photoUrl} isTurn={isTurn} isVictim={isVictim} out={out} tag={tag} team={team} packetCount={packetCount} level={level} compact />
           <div className="stacked-fan-wrap flex w-[min(var(--top-avail,14dvw),110px)] min-w-0 shrink-0 items-center justify-center px-2">{fan}</div>
         </div>
       );
     }
     return (
       <div className="flex min-w-0 items-center justify-center gap-2">
-        <SeatPlaque name={name} avatar={avatar} isTurn={isTurn} isVictim={isVictim} out={out} tag={tag} team={team} packetCount={packetCount} level={level} />
+        <SeatPlaque name={name} avatar={avatar} photoUrl={photoUrl} isTurn={isTurn} isVictim={isVictim} out={out} tag={tag} team={team} packetCount={packetCount} level={level} />
         {/* El abanico tiene ancho fijo (su tope): si no, al jugarse cartas se estrecha y empuja la
             placa y lo que haya al lado en la fila de arriba. El tope es el ancho real del abanico
             (unas 110 px con la mano llena): antes reservaba más del doble y ese hueco vacío
@@ -258,7 +264,7 @@ export default function PlayerSeat({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col items-center justify-center gap-1">
-      <SeatPlaque name={name} avatar={avatar} isTurn={isTurn} isVictim={isVictim} out={out} tag={tag} team={team} packetCount={packetCount} level={level} />
+      <SeatPlaque name={name} avatar={avatar} photoUrl={photoUrl} isTurn={isTurn} isVictim={isVictim} out={out} tag={tag} team={team} packetCount={packetCount} level={level} />
       {/* El abanico se gira 90°: la caja reserva su largo como alto y el alto de carta como ancho.
           El largo es 16dvh (máx. 120 px): con 24dvh el asiento de los costados era más alto que la
           fila del tablero en horizontal corto y la placa se montaba sobre la fila de arriba. */}

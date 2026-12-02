@@ -1,4 +1,5 @@
 import { encodeAvatar, isAvatarCode, randomAvatar } from '../games/avatar';
+import { isValidPhotoUrl } from '../games/photoUrl';
 
 const PLAYER_ID_KEY = 'cartas.playerId';
 const PLAYER_SECRET_KEY = 'cartas.playerKey';
@@ -6,6 +7,10 @@ const PLAYER_NAME_KEY = 'cartas.playerName';
 const ROOM_ID_KEY = 'cartas.roomId';
 const AVATAR_KEY = 'cartas.avatar';
 const AVATAR_CHOSEN_KEY = 'cartas.avatarChosen';
+/** Foto de perfil de la cuenta vinculada (URL de Google/Facebook, ver photoUrl.ts). */
+const ACCOUNT_PHOTO_KEY = 'cartas.accountPhotoUrl';
+/** Interruptor "Mostrar mi foto a los demás jugadores": OFF por defecto (privacidad). */
+const SHOW_PHOTO_KEY = 'cartas.showPhotoToOthers';
 
 // Algunos navegadores (modo privado, cookies bloqueadas) lanzan errores al usar localStorage.
 function readStorage(key: string): string | null {
@@ -62,6 +67,7 @@ export function resetPlayerIdentity(): void {
   writeStorage(PLAYER_NAME_KEY, null);
   writeStorage(AVATAR_KEY, null);
   writeStorage(AVATAR_CHOSEN_KEY, null);
+  writeStorage(ACCOUNT_PHOTO_KEY, null);
   sessionAvatar = null;
   writeStorage(ROOM_ID_KEY, null);
 }
@@ -186,5 +192,46 @@ export function getMyAvatar(): string {
     storeAvatar(sessionAvatar);
   }
   return sessionAvatar;
+}
+
+/* ------------------------------------------------------------------ */
+/* Foto de perfil de la cuenta vinculada                               */
+/*                                                                     */
+/* La foto NO va en el progreso en la nube: se refresca desde la      */
+/* sesión de Supabase en cada inicio (ver `refreshAccountPhoto` en     */
+/* account.ts); aquí solo vive la copia local para pintarla sin        */
+/* esperar a la red. Sin cuenta vinculada no hay foto: el avatar SVG   */
+/* de siempre hace de foto de perfil.                                  */
+/* ------------------------------------------------------------------ */
+
+/** Foto guardada de la cuenta vinculada, o null si no hay (o no es válida). */
+export function getAccountPhotoUrl(): string | null {
+  const stored = readStorage(ACCOUNT_PHOTO_KEY);
+  return isValidPhotoUrl(stored) ? stored : null;
+}
+
+/** Guarda la foto (o la borra con null): al desvincular, cerrar sesión o jugar sin cuenta. */
+export function storeAccountPhotoUrl(url: string | null): void {
+  writeStorage(ACCOUNT_PHOTO_KEY, url && isValidPhotoUrl(url) ? url : null);
+}
+
+/** ¿Mostrar mi foto a los demás jugadores? OFF por defecto: en salas públicas la verían desconocidos. */
+export function getShowPhotoToOthers(): boolean {
+  return readStorage(SHOW_PHOTO_KEY) === '1';
+}
+
+export function setShowPhotoToOthers(value: boolean): void {
+  writeStorage(SHOW_PHOTO_KEY, value ? '1' : '0');
+}
+
+/**
+ * Foto que se puede enviar al servidor al crear o entrar a una sala: solo
+ * si hay foto vinculada Y el interruptor está activado. Es el único sitio
+ * que decide el envío, así las cuatro acciones de sala (crear, solo,
+ * unirse, matchmaking) comparten el mismo gating.
+ */
+export function getShareablePhotoUrl(): string | undefined {
+  if (!getShowPhotoToOthers()) return undefined;
+  return getAccountPhotoUrl() ?? undefined;
 }
 

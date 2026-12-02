@@ -238,6 +238,7 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
       seat={s}
       name={state.players[s].name}
       avatar={resolveAvatarCode(state.players[s], false)}
+      photoUrl={state.players[s].photoUrl}
       count={dealtCount(s)}
       isTurn={game.playing && !deal.dealing && state.turn === s}
       isVictim={isTargeted(s)}
@@ -421,6 +422,7 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
           <SeatPlaque
             name={state.players[seat].name}
             avatar={resolveAvatarCode(state.players[seat], true)}
+          photoUrl={state.players[seat].photoUrl}
             isTurn={myTurn}
             out={false}
             isMe

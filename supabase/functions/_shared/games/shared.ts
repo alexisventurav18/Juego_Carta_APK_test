@@ -6,6 +6,13 @@ export interface Player {
   /** Código del avatar (ver avatar.ts). Opcional: quien no lo envía recibe uno estable según su id. */
   avatar?: string;
   /**
+   * Foto de perfil de la cuenta vinculada (Google/Facebook), si el jugador
+   * eligió mostrarla: URL https de la lista permitida (ver photoUrl.ts).
+   * Opcional: sin ella se muestra el avatar SVG. Nunca va en el progreso
+   * en la nube: se refresca desde la sesión en cada inicio.
+   */
+  photoUrl?: string;
+  /**
    * Nivel de experiencia (1-100, ver src/lib/experience.ts). Opcional: un
    * cliente viejo no lo envía y la placa simplemente no muestra insignia.
    */

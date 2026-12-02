@@ -64,6 +64,7 @@ interface ProfileRow {
   player_id: string;
   name: string;
   avatar: string | null;
+  photo_url: string | null;
   level: number | null;
   key_hash: string;
   friend_code: string;
@@ -75,6 +76,7 @@ function toProfile(row: ProfileRow): PlayerProfile {
     playerId: row.player_id,
     name: row.name,
     ...(row.avatar ? { avatar: row.avatar } : {}),
+    ...(row.photo_url ? { photoUrl: row.photo_url } : {}),
     ...(row.level !== null ? { level: row.level } : {}),
     keyHash: row.key_hash,
     friendCode: row.friend_code,
@@ -107,6 +109,7 @@ interface RankingRow {
   player_id: string;
   name: string;
   avatar: string | null;
+  photo_url: string | null;
   level: number | null;
   points: number;
   wins: number;
@@ -119,6 +122,7 @@ function toRankingEntry(row: RankingRow): RankingEntry {
     playerId: row.player_id,
     name: row.name,
     ...(row.avatar ? { avatar: row.avatar } : {}),
+    ...(row.photo_url ? { photoUrl: row.photo_url } : {}),
     ...(row.level !== null ? { level: row.level } : {}),
     points: row.points,
     wins: row.wins,
@@ -131,6 +135,7 @@ interface TournamentRow {
   player_id: string;
   name: string;
   avatar: string | null;
+  photo_url: string | null;
   level: number | null;
   points: number;
   wins: number;
@@ -142,6 +147,7 @@ function toTournamentEntry(row: TournamentRow): TournamentEntry {
     playerId: row.player_id,
     name: row.name,
     ...(row.avatar ? { avatar: row.avatar } : {}),
+    ...(row.photo_url ? { photoUrl: row.photo_url } : {}),
     ...(row.level !== null ? { level: row.level } : {}),
     points: row.points,
     wins: row.wins,
@@ -217,6 +223,7 @@ function toAwardJson(results: AwardResult[]) {
     player_id: r.playerId,
     name: r.name,
     avatar: r.avatar ?? null,
+    photo_url: r.photoUrl ?? null,
     level: r.level ?? null,
     points: r.points,
     outcome: r.outcome,
@@ -320,6 +327,9 @@ const store: RoomStore = {
         player_id: profile.playerId,
         name: profile.name,
         avatar: profile.avatar ?? null,
+        // La foto solo se actualiza cuando el cliente la envía: si no
+        // viene, la columna queda fuera del upsert y conserva su valor.
+        ...(profile.photoUrl !== undefined ? { photo_url: profile.photoUrl } : {}),
         level: profile.level ?? null,
         key_hash: profile.keyHash,
         // El código de amigo no cambia una vez creado.
@@ -363,7 +373,7 @@ const store: RoomStore = {
   async getRanking(season, game, limit) {
     const { data, error } = await db
       .from('rankings')
-      .select('player_id, name, avatar, level, points, wins, losses, matches')
+      .select('player_id, name, avatar, photo_url, level, points, wins, losses, matches')
       .eq('season', season)
       .eq('game', game)
       .order('points', { ascending: false })
@@ -377,7 +387,7 @@ const store: RoomStore = {
   async getRankingEntry(season, game, playerId) {
     const { data, error } = await db
       .from('rankings')
-      .select('player_id, name, avatar, level, points, wins, losses, matches')
+      .select('player_id, name, avatar, photo_url, level, points, wins, losses, matches')
       .eq('season', season)
       .eq('game', game)
       .eq('player_id', playerId)
@@ -574,7 +584,7 @@ const store: RoomStore = {
   async getTournamentEntries(tournamentId, limit) {
     const { data, error } = await db
       .from('tournament_entries')
-      .select('player_id, name, avatar, level, points, wins, matches')
+      .select('player_id, name, avatar, photo_url, level, points, wins, matches')
       .eq('tournament_id', tournamentId)
       .order('points', { ascending: false })
       .order('wins', { ascending: false })
@@ -587,7 +597,7 @@ const store: RoomStore = {
   async getTournamentEntry(tournamentId, playerId) {
     const { data, error } = await db
       .from('tournament_entries')
-      .select('player_id, name, avatar, level, points, wins, matches')
+      .select('player_id, name, avatar, photo_url, level, points, wins, matches')
       .eq('tournament_id', tournamentId)
       .eq('player_id', playerId)
       .maybeSingle();

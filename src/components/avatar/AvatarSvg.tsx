@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from 'react';
+// Import relativo (no `@/`): el runner de tests no resuelve el alias y
+// Avatar (que importa este archivo) se prueba con renderToStaticMarkup.
 import {
   type AvatarConfig,
   AVATAR_BACKGROUNDS,
@@ -8,7 +10,7 @@ import {
   MUSTACHE_COLORS,
   SHIRT_COLORS,
   SKIN_TONES,
-} from '@/games/avatar';
+} from '../../games/avatar';
 
 /** Oscurece (amount < 0) o aclara (amount > 0) un color #RRGGBB. */
 function shade(hex: string, amount: number): string {

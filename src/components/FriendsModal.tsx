@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Clock, DoorOpen, Loader2, Search, Send, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import { GAMES } from '@/games';
+import { avatarFromSeed } from '@/games/avatar';
 import type { GameId } from '@/games/shared';
 import {
   friendAccept,
@@ -203,7 +204,7 @@ export default function FriendsModal({
                           const requested = data?.pendingOut.some((p) => p.playerId === player.playerId);
                           return (
                             <li key={player.playerId} className="flex items-center gap-2 rounded-xl bg-black/25 px-2.5 py-2 ring-1 ring-amber-100/10">
-                              <PlayerAvatar code={player.avatar} name={player.name} />
+                              <PlayerAvatar code={player.avatar} photoUrl={player.photoUrl} seed={player.playerId} name={player.name} />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-sm font-extrabold text-amber-50">{player.name}</span>
                                 <span className="block text-[11px] font-bold text-amber-100/60">
@@ -297,7 +298,7 @@ export default function FriendsModal({
                   <ul className="space-y-1.5">
                     {data.pendingOut.map((request) => (
                       <li key={request.playerId} className="flex items-center gap-2 rounded-xl bg-black/25 px-2.5 py-2 ring-1 ring-amber-100/10">
-                        <PlayerAvatar code={request.avatar} name={request.name} />
+                        <PlayerAvatar code={request.avatar} photoUrl={request.photoUrl} seed={request.playerId} name={request.name} />
                         <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-amber-50">{request.name}</span>
                         <span className="flex shrink-0 items-center gap-1 text-xs font-extrabold text-amber-100/60">
                           <Clock className="h-3.5 w-3.5" aria-hidden />
@@ -322,7 +323,7 @@ export default function FriendsModal({
                     {data.friends.map((friend) => (
                       <li key={friend.playerId} className="rounded-xl bg-black/25 px-2.5 py-2 ring-1 ring-amber-100/10">
                         <div className="flex items-center gap-2">
-                          <PlayerAvatar code={friend.avatar} name={friend.name} />
+                          <PlayerAvatar code={friend.avatar} photoUrl={friend.photoUrl} seed={friend.playerId} name={friend.name} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-extrabold text-amber-50">{friend.name}</span>
                             <span className="block text-[11px] font-bold text-amber-100/60">
@@ -398,8 +399,11 @@ export default function FriendsModal({
   );
 }
 
-function PlayerAvatar({ code, name }: { code?: string; name: string }) {
-  if (code) return <Avatar code={code} className="h-8 w-8 shrink-0 border border-amber-900/70" />;
+function PlayerAvatar({ code, photoUrl, seed, name }: { code?: string; photoUrl?: string; seed: string; name: string }) {
+  if (code || photoUrl) {
+    // Sin código de avatar pero con foto, el SVG de reserva es uno estable según el id (si la foto falla).
+    return <Avatar code={code ?? avatarFromSeed(seed)} photoUrl={photoUrl} className="h-8 w-8 shrink-0 border border-amber-900/70" />;
+  }
   return (
     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-amber-400/20 text-sm font-extrabold text-amber-300">
       {(name || '?').charAt(0).toUpperCase()}
@@ -420,7 +424,7 @@ function RequestRow({
 }) {
   return (
     <li className="flex items-center gap-2 rounded-xl bg-black/25 px-2.5 py-2 ring-1 ring-amber-100/10">
-      <PlayerAvatar code={request.avatar} name={request.name} />
+      <PlayerAvatar code={request.avatar} photoUrl={request.photoUrl} seed={request.playerId} name={request.name} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-extrabold text-amber-50">{request.name}</span>
         <span className="block text-[11px] font-bold text-amber-100/60">Nivel {request.level ?? 1}</span>
