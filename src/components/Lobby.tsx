@@ -28,6 +28,7 @@ import FriendsModal from './FriendsModal';
 import TournamentModal from './TournamentModal';
 import TournamentTicker from './TournamentTicker';
 import { WoodFrame } from './cagao/CardAssets';
+import GamepadStatus from './GamepadStatus';
 import GameCards from './GameCards';
 import type { OfflineSetup } from './OfflineBotGame';
 
@@ -546,7 +547,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
               <button type="button" onClick={() => setPanel('rules')} aria-label={`Reglas de ${info.name}`} title="Reglas" className={ICON_BTN}>
                 <BookOpen className="h-4 w-4" />
               </button>
-              <button type="button" onClick={options.open} aria-label="Opciones" title="Opciones" className={`${ICON_BTN} relative`}>
+              <button type="button" onClick={options.open} aria-label="Opciones" title="Opciones" data-gp-action="menu" className={`${ICON_BTN} relative`}>
                 <Settings className="h-4 w-4" />
                 {muted && (
                   <span aria-hidden className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-rose-600 text-white ring-1 ring-rose-200/70">
@@ -567,6 +568,10 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
               )}
             </div>
           </header>
+
+          {/* Mando conectado: píldora discreta, como la de conexión de la
+              sala. Sin mando no se dibuja nada. */}
+          <GamepadStatus />
 
           {/* Aviso del torneo como marquesina fina entre el encabezado y las
               tarjetas: se lee, se oculta sola a los ~10 s y las tarjetas

@@ -710,7 +710,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
       bottomRight={
         playing ? (
           <div className="grid w-full grid-cols-2 gap-1">
-            <button type="button" onClick={capture} disabled={!captureReady} className={TB_MAIN}>
+            <button type="button" onClick={capture} disabled={!captureReady} data-gp-action="primary" className={TB_MAIN}>
               Capturar
             </button>
             {showRaise && (
@@ -743,7 +743,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
                 </button>
               </>
             )}
-            <button type="button" onClick={drop} disabled={!canDrop || !card} className={TB_DROP}>
+            <button type="button" onClick={drop} disabled={!canDrop || !card} data-gp-action="secondary" className={TB_DROP}>
               Tirar
             </button>
           </div>

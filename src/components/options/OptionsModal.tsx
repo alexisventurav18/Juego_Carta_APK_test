@@ -1,7 +1,8 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, BellOff, Check, ChevronRight, CloudDownload, Copy, KeyRound, Music, Settings, ShoppingBag, Volume2, VolumeX, X, Zap } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronRight, CloudDownload, Copy, Gamepad2, KeyRound, Music, Settings, ShoppingBag, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { useGameSounds } from '@/hooks/useGameSounds';
+import { useGamepadStatus } from '@/hooks/useGamepad';
 import { copyText } from '@/lib/clipboard';
 import { requestNotificationPermission } from '@/lib/notify';
 import { getIdentityForRecovery, getSyncStatus } from '@/lib/progress';
@@ -90,6 +91,7 @@ function Row({ icon, title, hint, control, children }: { icon: ReactNode; title:
 export default function OptionsModal({ onClose }: OptionsModalProps) {
   const { prefs, update } = usePrefs();
   const { playSound } = useGameSounds();
+  const { connected: gamepadConnected, id: gamepadId } = useGamepadStatus();
   const titleId = useId();
   // El código de respaldo codifica la identidad (id + clave secreta): la
   // misma fuente que usaba el Perfil, ahora aquí (B4).
@@ -237,6 +239,39 @@ export default function OptionsModal({ onClose }: OptionsModalProps) {
               </button>
             }
           />
+
+          {/* Mando: conecta un mando por Bluetooth o USB y juega sin tocar
+              la pantalla. El mapeo es el estándar (Xbox, PlayStation y
+              genéricos): cruceta o stick para moverse, A para elegir, B
+              para atrás, X/Y para la acción del turno, LB/RB para cambiar
+              de zona y Start para el menú. */}
+          <Row
+            icon={<Gamepad2 className="h-4 w-4" />}
+            title="Jugar con mando"
+            hint={
+              gamepadConnected
+                ? `Mando conectado: ${gamepadId ?? 'sin nombre'}`
+                : 'Conecta un mando por Bluetooth o USB y juega sin tocar la pantalla'
+            }
+          >
+            <ul className="space-y-0.5 text-[11px] leading-relaxed text-amber-100/75">
+              <li>
+                <b className="text-amber-200">Cruceta / stick:</b> moverse por la pantalla
+              </li>
+              <li>
+                <b className="text-amber-200">A:</b> elegir lo que está marcado{' '}
+                <b className="text-amber-200">· B:</b> atrás
+              </li>
+              <li>
+                <b className="text-amber-200">X:</b> acción principal (Capturar, Botar, Robar){' '}
+                <b className="text-amber-200">· Y:</b> acción secundaria (Tirar, Robar del Pozo)
+              </li>
+              <li>
+                <b className="text-amber-200">LB / RB:</b> cambiar de zona (mano, mesa, botones){' '}
+                <b className="text-amber-200">· Start:</b> menú
+              </li>
+            </ul>
+          </Row>
 
           {/* Progreso en la nube: restaurar en este teléfono el progreso
               guardado con el código de respaldo de otro teléfono. El código

@@ -1853,3 +1853,15 @@ button,
     margin-top: 0.25rem;
   }
 }
+
+/* Mando: anillo de foco visible. Solo existe con un mando conectado
+   (el proveedor pone `gamepad-on` en <body> al conectar y lo quita al
+   desconectar): sin mando no cambia nada visual. El foco que mueve el
+   mando es programático y no siempre dispara `:focus-visible`, así que el
+   anillo va sobre `:focus` y con `!important` para imponerse a los
+   `focus:outline-none` de cartas y botones. */
+body.gamepad-on :focus {
+  outline: 3px solid #facc15 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.25);
+}

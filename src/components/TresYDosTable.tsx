@@ -435,16 +435,16 @@ export default function TresYDosTable({
                     ¡Cantar 3 y 2!
                   </button>
                 )}
-                <button type="button" onClick={() => selected && discardCard(selected)} disabled={!discardStep || !selected} className={TB_DROP}>
+                <button type="button" onClick={() => selected && discardCard(selected)} disabled={!discardStep || !selected} data-gp-action="primary" className={TB_DROP}>
                   Botar Carta
                 </button>
               </>
             ) : (
               <>
-                <button type="button" onClick={() => draw('deckDraw')} disabled={!canDrawDeck} className={TB_MAIN}>
+                <button type="button" onClick={() => draw('deckDraw')} disabled={!canDrawDeck} data-gp-action="primary" className={TB_MAIN}>
                   Robar del Monte
                 </button>
-                <button type="button" onClick={() => draw('discardDraw')} disabled={!canDrawDiscard} className={TB_FORM}>
+                <button type="button" onClick={() => draw('discardDraw')} disabled={!canDrawDiscard} data-gp-action="secondary" className={TB_FORM}>
                   Robar del Pozo
                 </button>
               </>

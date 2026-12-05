@@ -156,7 +156,7 @@ export default function TableLayout({
         </div>
 
         <div className="min-h-0 min-w-0">{left}</div>
-        <div ref={centerRef} className="relative min-h-0 min-w-0">
+        <div ref={centerRef} data-gp-zone="table" className="relative min-h-0 min-w-0">
           {center}
           {/* La pista flota sobre la franja inferior del tablero, sin carril propio: el tablero
               gana los 24 px de la fila que ocupaba. La franja está vacía en los 4 modos: en Casino
@@ -181,11 +181,12 @@ export default function TableLayout({
         <div className="z-30 flex items-end p-1 pl-[calc(var(--corner)*0.75)]">{bottomLeft}</div>
         <div
           ref={bottomCenterRef}
+          data-gp-zone="hand"
           className="relative flex min-h-0 min-w-0 items-end justify-center overflow-visible pb-[calc(var(--frame)*0.5)] pt-1"
         >
           {bottomCenter}
         </div>
-        <div className="z-30 flex flex-col items-end justify-end gap-1.5 p-1 pr-[calc(var(--corner)*0.75)]">
+        <div data-gp-zone="actions" className="z-30 flex flex-col items-end justify-end gap-1.5 p-1 pr-[calc(var(--corner)*0.75)]">
           {bottomRight}
         </div>
       </div>

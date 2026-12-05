@@ -21,6 +21,7 @@ export function LeaveButton({ onLeave }: { onLeave?: () => void }) {
       onClick={onLeave}
       aria-label="Salir de la partida"
       title="Salir de la partida"
+      data-gp-action="menu"
       className="flex h-10 shrink-0 touch-manipulation items-center gap-1.5 rounded-lg bg-black/40 px-2.5 text-xs font-bold text-amber-50 ring-1 ring-amber-200/30 transition-transform active:scale-95"
     >
       <ArrowLeft className="h-4 w-4" />
@@ -41,7 +42,7 @@ export function OptionsButton({ className = CORNER_BUTTON }: { className?: strin
   const { open } = useOptions();
   const { muted } = useMuted();
   return (
-    <button type="button" onClick={open} aria-label="Opciones" title="Opciones" className={`${className} relative`}>
+    <button type="button" onClick={open} aria-label="Opciones" title="Opciones" data-gp-action="menu" className={`${className} relative`}>
       <Settings className="h-4 w-4" />
       {muted && (
         <span

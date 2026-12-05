@@ -6,6 +6,7 @@ import RoomView from '@/components/RoomView';
 import SplashScreen from '@/components/SplashScreen';
 import OfflineBotGame, { type OfflineSetup } from '@/components/OfflineBotGame';
 import { OptionsProvider } from '@/components/options/OptionsProvider';
+import { GamepadProvider } from '@/components/GamepadProvider';
 import { CARD_BACK_IMAGES } from '@/components/cagao/CardAssets';
 import { cardFaceTheme } from '@/lib/cardThemes';
 import { initAds } from '@/lib/ads';
@@ -102,6 +103,7 @@ export default function App() {
 
   return (
     <OptionsProvider>
+      <GamepadProvider>
       {/* El bloqueo de orientación es silencioso y puede fallar: en vertical se
           muestra el aviso "Gira tu teléfono" en lugar de una mesa cortada. */}
       <OrientationGuard />
@@ -162,6 +164,7 @@ export default function App() {
       </div>
       )}
       </ErrorBoundary>
+      </GamepadProvider>
     </OptionsProvider>
   );
 }

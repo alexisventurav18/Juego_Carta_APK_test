@@ -351,7 +351,7 @@ describe('torneos privados en el servidor: puntos por partida', () => {
     const mine = await myPrivates(store, A);
     assert.equal(mine.length, 1);
     assert.equal(mine[0].entries.length, 2, 'los dos participantes suman');
-    assert.equal(mine[0].me?.points, winnerTeam === 0 ? 100 : 0);
+    assert.equal(mine[0].me?.points, winnerTeam === 0 ? 100 : winnerTeam === 1 ? 0 : 50);
     assert.equal(mine[0].me?.matches, 1);
     // La misma partida también premió el torneo del fin de semana si era su
     // modo y ventana: el premio privado no se lo come (clave por torneo).
@@ -395,7 +395,7 @@ describe('torneos privados en el servidor: puntos por partida', () => {
     assert.equal(mine.length, 2);
     for (const tournament of mine) {
       assert.equal(tournament.entries.length, 2, 'ambos torneos premiaron la misma partida');
-      assert.equal(tournament.me?.points, winnerTeam === 0 ? 100 : 0);
+      assert.equal(tournament.me?.points, winnerTeam === 0 ? 100 : winnerTeam === 1 ? 0 : 50);
     }
   });
 
@@ -428,24 +428,56 @@ describe('torneos privados en el servidor: reclamo del premio', () => {
 
   it('al cerrar, el podio reclama 500/300 una sola vez por jugador', async () => {
     const store = new MemoryStore();
-    const { tournament, winnerTeam } = await finishedTournamentWithPoints(store);
-    const winner = winnerTeam === 0 ? A : B;
-    const loser = winnerTeam === 0 ? B : A;
+    const { tournament } = await finishedTournamentWithPoints(store);
     const mine = await myPrivates(store, A);
     assert.equal(mine[0].status, 'finished');
-    assert.equal(mine[0].canClaim, winnerTeam === 0, 'solo el podio puede reclamar');
-    const first = await okData(store, { action: 'private_tournament_claim', tournamentId: tournament.id, ...winner });
-    assert.deepEqual(first, { kind: 'claim', scope: 'tournament', ref: tournament.id, coins: 500, place: 1 });
+    assert.equal(mine[0].entries.length, 2, 'los dos participantes suman');
+    // La partida pudo terminar en victoria (100/0) o en empate (50/50):
+    // el podio es el orden de la tabla, no el ganador supuesto.
+    assert.equal(mine[0].entries[0].points + mine[0].entries[1].points, 100);
+    // Con solo dos jugadores, los dos están en el podio y pueden reclamar.
+    assert.equal(mine[0].canClaim, true, 'los dos están en el podio y pueden reclamar');
+    const [first, second] = mine[0].entries;
+    const firstAuth = first.playerId === A.playerId ? A : B;
+    const secondAuth = second.playerId === A.playerId ? A : B;
+    const firstClaim = await okData(store, { action: 'private_tournament_claim', tournamentId: tournament.id, ...firstAuth });
+    assert.deepEqual(firstClaim, { kind: 'claim', scope: 'tournament', ref: tournament.id, coins: 500, place: 1 });
     assert.match(
-      await fail(store, { action: 'private_tournament_claim', tournamentId: tournament.id, ...winner }),
+      await fail(store, { action: 'private_tournament_claim', tournamentId: tournament.id, ...firstAuth }),
       /Ya reclamaste/,
     );
-    const second = await okData(store, { action: 'private_tournament_claim', tournamentId: tournament.id, ...loser });
-    assert.deepEqual(second, { kind: 'claim', scope: 'tournament', ref: tournament.id, coins: 300, place: 2 });
+    const secondClaim = await okData(store, { action: 'private_tournament_claim', tournamentId: tournament.id, ...secondAuth });
+    assert.deepEqual(secondClaim, { kind: 'claim', scope: 'tournament', ref: tournament.id, coins: 300, place: 2 });
     // Tras reclamar, la lista ya marca el premio como cobrado.
-    const after = await myPrivates(store, winner);
+    const after = await myPrivates(store, firstAuth);
     assert.equal(after[0].claimed, true);
     assert.equal(after[0].canClaim, false);
+  });
+
+  it('con un empate (50/50) el podio también reclama 500/300 según la tabla', async () => {
+    const store = new MemoryStore();
+    await makeProfile(store, A, 'Ana');
+    await makeProfile(store, B, 'Beto');
+    const tournament = await createPrivate(store, A, 'casino', 48);
+    await okData(store, { action: 'private_tournament_join', code: tournament.code, ...B });
+    // Empate: mitad de puntos para cada uno (100/2 = 50).
+    assert.equal(
+      await store.awardPrivateTournament('sala-1:7', tournament.id, [
+        { playerId: A.playerId, name: 'Ana', points: 50, outcome: 'tie' as const },
+        { playerId: B.playerId, name: 'Beto', points: 50, outcome: 'tie' as const },
+      ]),
+      true,
+    );
+    store.setPrivateTournamentEndsAt(tournament.id, Date.now() - 1000);
+    const mine = await myPrivates(store, A);
+    assert.equal(mine[0].status, 'finished');
+    assert.equal(mine[0].entries[0].points, 50);
+    assert.equal(mine[0].entries[1].points, 50);
+    // Desempate de la tabla por id de jugador: Ana queda 1ª y Beto 2º.
+    const first = await okData(store, { action: 'private_tournament_claim', tournamentId: tournament.id, ...A });
+    assert.deepEqual(first, { kind: 'claim', scope: 'tournament', ref: tournament.id, coins: 500, place: 1 });
+    const second = await okData(store, { action: 'private_tournament_claim', tournamentId: tournament.id, ...B });
+    assert.deepEqual(second, { kind: 'claim', scope: 'tournament', ref: tournament.id, coins: 300, place: 2 });
   });
 
   it('antes de cerrar no se puede reclamar', async () => {

@@ -267,20 +267,20 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
     const onClick = () => game.selected && game.play(game.selected);
     if (game.selectedKind === 'steal') {
       return (
-        <button type="button" onClick={onClick} className={TB_SING}>
+        <button type="button" onClick={onClick} data-gp-action="primary" className={TB_SING}>
           ¡Robar paquete!
         </button>
       );
     }
     if (game.selectedKind === 'capture') {
       return (
-        <button type="button" onClick={onClick} className={TB_MAIN}>
+        <button type="button" onClick={onClick} data-gp-action="primary" className={TB_MAIN}>
           Levantar cartas
         </button>
       );
     }
     return (
-      <button type="button" onClick={onClick} disabled={disabled} className={TB_DROP}>
+      <button type="button" onClick={onClick} disabled={disabled} data-gp-action="primary" className={TB_DROP}>
         {game.selected ? 'Botar carta' : 'Jugar carta'}
       </button>
     );

@@ -408,6 +408,7 @@ export default function GameTable({
               type="button"
               onClick={game.pairAll}
               disabled={deal.dealing || game.pairableIds.size === 0}
+              data-gp-action="primary"
               className="cagao-side-btn min-h-[44px] w-full touch-manipulation rounded-lg bg-gradient-to-b from-amber-300 to-amber-500 px-2 py-2 text-[11px] font-extrabold leading-tight text-stone-900 shadow ring-1 ring-amber-100/60 transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 sm:text-xs"
             >
               Bajar todos los pares
@@ -417,6 +418,7 @@ export default function GameTable({
             type="button"
             onClick={game.shuffleHand}
             disabled={deal.dealing || game.hand.length < 2}
+            data-gp-action="secondary"
             className="cagao-side-btn flex min-h-[44px] w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg bg-black/45 px-2 py-2 text-[11px] font-bold text-amber-50 ring-1 ring-amber-200/40 transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 sm:text-xs"
           >
             <Shuffle className="h-3.5 w-3.5" aria-hidden />
