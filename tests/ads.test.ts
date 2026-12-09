@@ -77,9 +77,9 @@ function asPlugin(fake: FakePlugin): AdMobPlugin {
 
 describe('configuración de AdMob', () => {
   it('usa las IDs reales de la cuenta AdMob de Alexis', () => {
-    assert.equal(ADMOB_APP_ID, 'ca-app-pub-3081002488082091~4460413663');
-    assert.equal(INTERSTITIAL_AD_UNIT_ID, 'ca-app-pub-3081002488082091/2502840875');
-    assert.equal(REWARDED_AD_UNIT_ID, 'ca-app-pub-3081002488082091/5903543186');
+    assert.equal(ADMOB_APP_ID, 'ca-app-pub-6264782089216023~5688996166');
+    assert.equal(INTERSTITIAL_AD_UNIT_ID, 'ca-app-pub-6264782089216023/5673905484');
+    assert.equal(REWARDED_AD_UNIT_ID, 'ca-app-pub-6264782089216023/4360823819');
   });
 
   it('el cooldown es de 3 minutos', () => {

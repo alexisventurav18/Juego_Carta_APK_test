@@ -57,7 +57,7 @@ if (fs.existsSync(manifestPath)) {
              Lo repone scripts/configureAndroid.mjs si el manifiesto se regenera. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3081002488082091~4460413663" />`;
+            android:value="ca-app-pub-6264782089216023~5688996166" />`;
     manifest = manifest.replace(/(\s*)<\/application>/, `\n${admobMeta}$1</application>`);
   }
   fs.writeFileSync(manifestPath, manifest);

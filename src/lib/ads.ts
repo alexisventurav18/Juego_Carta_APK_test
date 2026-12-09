@@ -19,9 +19,12 @@
  * recompensa (ver RewardedAds.showForReward). Si se cierra antes o falla,
  * no se otorga nada.
  *
- * IDs reales de la cuenta AdMob de Alexis (creada 2026-11-28): los anuncios
- * que se ven son reales y generan ingresos. La cuenta está en USD y sin
- * datos de pago/tarjeta todavía (eso es para cobrar, no para servir anuncios).
+ * IDs reales de la cuenta AdMob de Alexis (cuenta nueva creada 2026-12-09,
+ * pub-6264782089216023; la anterior pub-3081002488082091 se canceló al
+ * corregir el perfil de pagos a Particular). La cuenta está en USD;
+ * método de pago e info fiscal US todavía pendientes (AdMob avisa que las
+ * unidades no sirven anuncios hasta añadir los datos de pago) y la cuenta
+ * está en revisión (suele tardar 24 h).
  */
 
 import { Capacitor } from '@capacitor/core';
@@ -33,14 +36,14 @@ import type {
 import { getEconomy } from './economy';
 
 /** ID de la app en AdMob (Android). Cuenta real de Alexis. */
-export const ADMOB_APP_ID = 'ca-app-pub-3081002488082091~4460413663';
+export const ADMOB_APP_ID = 'ca-app-pub-6264782089216023~5688996166';
 /** Bloque interstitial "Intersticial entre partidas". Cuenta real de Alexis. */
-export const INTERSTITIAL_AD_UNIT_ID = 'ca-app-pub-3081002488082091/2502840875';
+export const INTERSTITIAL_AD_UNIT_ID = 'ca-app-pub-6264782089216023/5673905484';
 /**
  * Bloque rewarded "Duplicar ganancia". Cuenta real de Alexis: para cambiarlo
  * hay que crear otro bloque rewarded en AdMob y poner aquí su ID.
  */
-export const REWARDED_AD_UNIT_ID = 'ca-app-pub-3081002488082091/5903543186';
+export const REWARDED_AD_UNIT_ID = 'ca-app-pub-6264782089216023/4360823819';
 
 /** Como mucho un interstitial cada 3 minutos. */
 export const AD_COOLDOWN_MS = 3 * 60 * 1000;

@@ -107,7 +107,7 @@ describe('RewardedAds con plugin falso', () => {
     assert.equal(fake.counts().init, 1);
     assert.equal(fake.counts().prepare, 1);
     assert.equal(fake.lastAdId(), REWARDED_AD_UNIT_ID);
-    assert.equal(REWARDED_AD_UNIT_ID, 'ca-app-pub-3081002488082091/5903543186');
+    assert.equal(REWARDED_AD_UNIT_ID, 'ca-app-pub-6264782089216023/4360823819');
     assert.equal(ads.isReady(), true);
   });
 
