@@ -128,6 +128,7 @@ export default function App() {
           '--card-face-accent': faceTheme.accent,
           '--card-face-crest-a': faceTheme.crestA,
           '--card-face-crest-b': faceTheme.crestB,
+          '--card-face-ornament': faceTheme.ornament ?? 'none',
           '--table-bg-color': TABLE_THEMES.find(({ id }) => id === visualPrefs.table)?.color,
           '--table-bg-image': TABLE_THEMES.find(({ id }) => id === visualPrefs.table)?.image,
           '--menu-bg-color': MENU_THEMES.find(({ id }) => id === visualPrefs.menu)?.color,

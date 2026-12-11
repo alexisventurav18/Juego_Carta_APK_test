@@ -357,6 +357,63 @@ const BACK_AVENTURA_4X4 = themedBack(
 ${WHEEL(84, 228, 24)}${WHEEL(176, 228, 24)}`,
 );
 
+/* ------------------------------------------------------------------ */
+/* Dorso de temporada: Navidad dominicana                              */
+/*                                                                     */
+/* Azul bandera con estrella dorada al centro, flor de pascua y hojas  */
+/* de palma en las esquinas, remolinos turquesa y rojos, y lucecitas   */
+/* cálidas arriba y abajo. Todo dibujado en SVG, sin imágenes.         */
+/* ------------------------------------------------------------------ */
+
+/** Pétalo de flor de pascua, apuntando hacia arriba desde el centro. */
+const POINSETTIA_PETAL = (rot: number, fill: string, s = 1) =>
+  `<path transform="rotate(${rot}) scale(${s})" d="M0 0C7-12 7-26 0-36C-7-26-7-12 0 0Z" fill="${fill}" stroke="#7a0a17" stroke-width="1.4"/>`;
+
+/** Flor de pascua: dos coronas de pétalos rojos y centro dorado. */
+const POINSETTIA = (x: number, y: number, s = 1) =>
+  `<g transform="translate(${x} ${y}) scale(${s})">${[0, 60, 120, 180, 240, 300].map((r) => POINSETTIA_PETAL(r, '#ce1126')).join('')}${[30, 90, 150, 210, 270, 330].map((r) => POINSETTIA_PETAL(r, '#e0475a', 0.62)).join('')}<circle r="4.5" fill="#f3c13a" stroke="#b9801a" stroke-width="1.2"/></g>`;
+
+/** Remolino decorativo (voluta) con punto final. */
+const SWIRL = (x: number, y: number, rot: number, s: number, color: string) =>
+  `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"><path d="M0 0C15-2 20-15 11-22C3-28-5-21-2-13C0-7 7-8 8-13"/><circle cx="-14" cy="8" r="3.5" fill="${color}" stroke="none"/></g>`;
+
+/** Estrella dorada de 8 puntas, como la de la vista previa aprobada. */
+const GOLD_STAR = (x: number, y: number, s = 1) =>
+  `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-52L8-19L37-37L19-8L52 0L19 8L37 37L8 19L0 52L-8 19L-37 37L-19 8L-52 0L-19-8L-37-37L-8-19Z" fill="#f3c13a" stroke="#b9801a" stroke-width="2.5" stroke-linejoin="round"/><path transform="scale(0.55)" d="M0-52L8-19L37-37L19-8L52 0L19 8L37 37L8 19L0 52L-8 19L-37 37L-19 8L-52 0L-19-8L-37-37L-8-19Z" fill="#f6d77a"/><circle r="7" fill="#e8a020" stroke="#b9801a" stroke-width="1.5"/></g>`;
+
+/** Guirnalda de lucecitas cálidas colgando de un cable curvo. */
+const LIGHT_STRING = (flip: boolean) => {
+  const wireY = flip ? 316 : 34;
+  const sagY = flip ? 288 : 62;
+  const bulbDy = flip ? -5 : 5;
+  const colors = ['#f6d77a', '#e0475a', '#2ec4d4', '#f2a541', '#f6d77a', '#e0475a', '#2ec4d4', '#f2a541', '#f6d77a'];
+  const bulbs = colors
+    .map((color, i) => {
+      const t = 0.08 + i * 0.105;
+      const x = 25 + 200 * t;
+      const y = wireY + (sagY - wireY) * 2 * t * (1 - t) + bulbDy;
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${color}"/>`;
+    })
+    .join('');
+  return `<path d="M25 ${wireY} Q125 ${sagY} 225 ${wireY}" fill="none" stroke="#0e4a26" stroke-width="2.5"/>${bulbs}`;
+};
+
+const BACK_NAVIDAD_DOMINICANA = themedBack(
+  'url(#g)',
+  '#e8a020',
+  `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a3a75"/><stop offset="1" stop-color="#002d62"/></linearGradient></defs>
+${LIGHT_STRING(false)}${LIGHT_STRING(true)}
+${BIG_LEAF(26, 38, 30, 1.15, '#1b7a3d')}${BIG_LEAF(224, 38, 150, 1.15, '#1b7a3d')}
+${BIG_LEAF(26, 312, -30, 1.15, '#1b7a3d')}${BIG_LEAF(224, 312, 210, 1.15, '#1b7a3d')}
+${POINSETTIA(52, 66, 0.9)}${POINSETTIA(198, 66, 0.9)}
+${POINSETTIA(52, 284, 0.9)}${POINSETTIA(198, 284, 0.9)}
+${SWIRL(60, 138, -18, 1, '#0ea5b7')}${SWIRL(190, 138, 198, 1, '#0ea5b7')}
+${SWIRL(60, 232, 18, 1, '#ce1126')}${SWIRL(190, 232, 162, 1, '#ce1126')}
+${STAR(125, 92, 0.85, '#f6d77a')}
+${GOLD_STAR(125, 188, 1.12)}
+<g fill="#f6d77a"><circle cx="44" cy="175" r="2.5"/><circle cx="206" cy="175" r="2.5"/><circle cx="88" cy="112" r="2.5"/><circle cx="162" cy="112" r="2.5"/><circle cx="88" cy="264" r="2.5"/><circle cx="162" cy="264" r="2.5"/></g>`,
+);
+
 export const CARD_BACK_IMAGES: Record<CardBackTheme, string> = {
   cacao: CARD_BACK_URL,
   azul: `url("data:image/svg+xml;utf8,${encodeURIComponent(recolorBack({ leaf: '#2563a6', pod: '#17416f', flower: '#83c5e8' }))}")`,
@@ -377,6 +434,7 @@ export const CARD_BACK_IMAGES: Record<CardBackTheme, string> = {
   'concho-clasico': `url("data:image/svg+xml;utf8,${encodeURIComponent(BACK_CONCHO_CLASICO)}")`,
   'velocidad-nocturna': `url("data:image/svg+xml;utf8,${encodeURIComponent(BACK_VELOCIDAD_NOCTURNA)}")`,
   'aventura-4x4': `url("data:image/svg+xml;utf8,${encodeURIComponent(BACK_AVENTURA_4X4)}")`,
+  'navidad-dominicana': `url("data:image/svg+xml;utf8,${encodeURIComponent(BACK_NAVIDAD_DOMINICANA)}")`,
 };
 
 /* ------------------------------------------------------------------ */

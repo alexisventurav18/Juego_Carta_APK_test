@@ -75,6 +75,13 @@ export default function PlayingCard({ card, faceDown, heightVar, plain = false, 
           opacity: 0.3,
         }}
       />
+      {/* Adorno de esquinas del tema de temporada (flor de pascua y acebo);
+          sin tema de temporada la variable es `none` y no se ve nada. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: 'var(--card-face-ornament, none)' }}
+      />
       {isCagao ? (
         <CagaoFaceArt className="absolute inset-0 h-full w-full" />
       ) : (

@@ -270,6 +270,7 @@ export default function Store({ onClose }: { onClose: () => void }) {
                     '--card-face-accent': face.accent,
                     '--card-face-crest-a': face.crestA,
                     '--card-face-crest-b': face.crestB,
+                    '--card-face-ornament': face.ornament ?? 'none',
                   }
                 : {}) as CSSProperties;
               return (

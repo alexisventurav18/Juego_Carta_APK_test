@@ -13,6 +13,9 @@ const NEW_THEMES = ['carnaval', 'cafetal', 'amanecer-caribe', 'arena-playa', 'se
 /** Temas de carros: siluetas genéricas dibujadas en SVG, sin marcas ni modelos reales. */
 const CAR_THEMES = ['concho-clasico', 'velocidad-nocturna', 'aventura-4x4'] as const;
 
+/** Tema de temporada: Navidad dominicana, dorso SVG + cara crema con adorno. */
+const SEASONAL_THEMES = ['navidad-dominicana'] as const;
+
 // CardAssets.tsx no se puede importar en Node: su cadena de imports usa el
 // alias `@/` y el runner tsx no lo resuelve. Se comprueba el código fuente,
 // como hace newArt.test.ts.
@@ -29,15 +32,15 @@ const storeSource = readFileSync(join(here, '..', 'src', 'components', 'Store.ts
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 describe('temas de baraja: dorso + cara', () => {
-  it('los 6 temas nuevos y los 3 de carros están en el catálogo de dorsos', () => {
-    for (const id of [...NEW_THEMES, ...CAR_THEMES]) {
+  it('los 6 temas nuevos, los 3 de carros y el de temporada están en el catálogo de dorsos', () => {
+    for (const id of [...NEW_THEMES, ...CAR_THEMES, ...SEASONAL_THEMES]) {
       assert.ok(
         CARD_BACK_THEMES.some((t) => t.id === id),
         `tema nuevo sin registrar: ${id}`,
       );
     }
-    assert.equal(CARD_BACK_THEMES.length, 19);
-    assert.equal(SHOP_ITEMS.filter((i) => i.category === 'cardBack').length, 19);
+    assert.equal(CARD_BACK_THEMES.length, 20);
+    assert.equal(SHOP_ITEMS.filter((i) => i.category === 'cardBack').length, 20);
   });
 
   it('cada dorso tiene cara definida, con los 7 campos y colores válidos', () => {
@@ -71,7 +74,7 @@ describe('temas de baraja: dorso + cara', () => {
   });
 
   it('los temas nuevos cambian la cara (fondo o marco distintos del default)', () => {
-    for (const id of NEW_THEMES) {
+    for (const id of [...NEW_THEMES, ...SEASONAL_THEMES]) {
       const face = cardFaceTheme(id);
       assert.ok(
         face.bg !== DEFAULT_CARD_FACE.bg || face.frame !== DEFAULT_CARD_FACE.frame,
@@ -81,7 +84,7 @@ describe('temas de baraja: dorso + cara', () => {
   });
 
   it('los dorsos nuevos son SVG en código (sin .webp) y tienen entrada en CARD_BACK_IMAGES', () => {
-    for (const id of NEW_THEMES) {
+    for (const id of [...NEW_THEMES, ...SEASONAL_THEMES]) {
       assert.ok(
         cardBackImages.includes(`'${id}':`) || cardBackImages.includes(`${id}:`),
         `dorso nuevo sin entrada en CARD_BACK_IMAGES: ${id}`,
@@ -92,7 +95,7 @@ describe('temas de baraja: dorso + cara', () => {
       );
     }
     // Ningún dorso nuevo apunta a un .webp: el arte viaja por GitHub.
-    for (const id of NEW_THEMES) {
+    for (const id of [...NEW_THEMES, ...SEASONAL_THEMES]) {
       const at = cardBackImages.search(new RegExp(`['"]?${id}['"]?\\s*:`));
       assert.ok(at >= 0, `dorso nuevo sin entrada: ${id}`);
       assert.ok(!cardBackImages.slice(at, at + 160).includes('publicAsset'), `dorso ${id} apunta a imagen`);
@@ -100,7 +103,7 @@ describe('temas de baraja: dorso + cara', () => {
   });
 
   it('los dorsos nuevos cuestan 150 o 250, como los tiers de dorsos', () => {
-    for (const id of NEW_THEMES) {
+    for (const id of [...NEW_THEMES, ...SEASONAL_THEMES]) {
       const price = shopPrice('cardBack', id);
       assert.ok(price === 150 || price === 250, `precio de ${id}: ${price}`);
     }
@@ -204,6 +207,24 @@ describe('temas de baraja: dorso + cara', () => {
     }
   });
 
+  it('Navidad dominicana: etiqueta, precio de temporada y adorno solo en su cara', () => {
+    const theme = CARD_BACK_THEMES.find((t) => t.id === 'navidad-dominicana');
+    assert.equal(theme?.label, 'Navidad dominicana');
+    assert.equal(shopPrice('cardBack', 'navidad-dominicana'), 250);
+    const face = cardFaceTheme('navidad-dominicana');
+    assert.ok(face.ornament?.startsWith('url("data:image/svg+xml'), 'cara navideña sin adorno SVG');
+    assert.equal(face.frame, '#CE1126', 'marco rojo bandera');
+    // Ningún otro tema lleva adorno: sus caras quedan como siempre.
+    for (const other of CARD_BACK_THEMES) {
+      if (other.id === 'navidad-dominicana') continue;
+      assert.equal(cardFaceTheme(other.id).ornament, undefined, `${other.id} no debe llevar adorno`);
+    }
+    // El adorno viaja por la variable CSS que inyectan App y la Tienda.
+    assert.ok(playingCard.includes('var(--card-face-ornament, none)'), 'la cara no lee el adorno');
+    assert.ok(appSource.includes("'--card-face-ornament'"), 'App no inyecta el adorno');
+    assert.ok(storeSource.includes("'--card-face-ornament'"), 'la Tienda no inyecta el adorno');
+  });
+
   it('las caras marcadas se distinguen del clásico y mantienen contraste legible', () => {
     const hexToRgb = (hex: string): [number, number, number] => [
       Number.parseInt(hex.slice(1, 3), 16),
@@ -228,8 +249,8 @@ describe('temas de baraja: dorso + cara', () => {
       const l2 = luminance(bg);
       return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     };
-    // Las caras marcadas (6 temas + 3 carros) se alejan claramente del clásico.
-    for (const id of [...NEW_THEMES, ...CAR_THEMES]) {
+    // Las caras marcadas (6 temas + 3 carros + temporada) se alejan claramente del clásico.
+    for (const id of [...NEW_THEMES, ...CAR_THEMES, ...SEASONAL_THEMES]) {
       const d = distance(cardFaceTheme(id).bg, DEFAULT_CARD_FACE.bg);
       assert.ok(d >= 30, `cara de ${id} poco marcada: distancia ${d.toFixed(1)}`);
     }

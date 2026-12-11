@@ -203,6 +203,8 @@ const CARD_BACK_PRICES: Record<CardBackTheme, number> = {
   'concho-clasico': 250,
   'velocidad-nocturna': 250,
   'aventura-4x4': 150,
+  // Tema de temporada: tier alto de los dorsos nuevos (como Cafetal o Atardecer).
+  'navidad-dominicana': 250,
 };
 
 const TABLE_PRICES: Record<TableTheme, number> = {

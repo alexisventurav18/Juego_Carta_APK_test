@@ -5,7 +5,7 @@ import { publicAsset } from './publicAsset';
 
 const STORAGE_KEY = 'cartas-dominicanas:visual-prefs';
 
-export type CardBackTheme = 'cacao' | 'azul' | 'rojo' | 'madera-turquesa' | 'dominicano-azul' | 'dominicano-bandera' | 'larimar' | 'ambar' | 'palma-real' | 'larimar-mar' | 'carnaval' | 'cafetal' | 'amanecer-caribe' | 'arena-playa' | 'selva' | 'atardecer' | 'concho-clasico' | 'velocidad-nocturna' | 'aventura-4x4';
+export type CardBackTheme = 'cacao' | 'azul' | 'rojo' | 'madera-turquesa' | 'dominicano-azul' | 'dominicano-bandera' | 'larimar' | 'ambar' | 'palma-real' | 'larimar-mar' | 'carnaval' | 'cafetal' | 'amanecer-caribe' | 'arena-playa' | 'selva' | 'atardecer' | 'concho-clasico' | 'velocidad-nocturna' | 'aventura-4x4' | 'navidad-dominicana';
 export type TableTheme = 'madera' | 'verde' | 'azul' | 'rojo' | 'bandera' | 'tropical' | 'mar-caribe' | 'cana' | 'arena-playa' | 'selva' | 'atardecer-mesa';
 export type MenuTheme = 'madera' | 'verde' | 'azul' | 'playa-ilustrada' | 'atardecer-tropical' | 'fiesta-tropical' | 'palmeras' | 'amanecer-caribe' | 'carnaval' | 'cafetal';
 
@@ -42,6 +42,8 @@ export const CARD_BACK_THEMES: { id: CardBackTheme; label: string; color: string
   { id: 'concho-clasico', label: 'Concho clásico', color: '#a8323e' },
   { id: 'velocidad-nocturna', label: 'Velocidad nocturna', color: '#1d2f6e' },
   { id: 'aventura-4x4', label: '4x4 Aventura', color: '#2e7a4c' },
+  // Temporada: Navidad dominicana (flor de pascua, palmas y estrella dorada).
+  { id: 'navidad-dominicana', label: 'Navidad dominicana', color: DOMINICAN_PALETTE.azulBandera },
 ];
 
 export const TABLE_THEMES: { id: TableTheme; label: string; color: string; image: string }[] = [
