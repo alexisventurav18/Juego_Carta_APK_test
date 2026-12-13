@@ -38,10 +38,18 @@ describe('menú principal', () => {
     // Las etiquetas de texto se ocultan con poca altura o poco ancho.
     // ("Tienda" ya no es un botón con etiqueta: la ficha de Monedas es la
     // única entrada a la Tienda, y su saldo es el número, no una etiqueta.)
-    for (const label of ['Misiones', 'Jugar rápido']) {
+    const menuStrings = read('src/i18n/strings/menu.ts');
+    for (const [key, label] of [
+      ['menu.missions', 'Misiones'],
+      ['menu.quickPlay', 'Jugar rápido'],
+    ] as const) {
       assert.ok(
-        lobby.includes(`[@media(max-height:500px)]:hidden">${label}</span>`),
-        `Lobby: la etiqueta "${label}" debe ocultarse en pantallas bajas`,
+        lobby.includes(`[@media(max-height:500px)]:hidden">{t('${key}')}</span>`),
+        `Lobby: la etiqueta "${label}" (${key}) debe ocultarse en pantallas bajas`,
+      );
+      assert.ok(
+        menuStrings.includes(`'${key}': '${label}'`),
+        `diccionario menu: ${key} sigue diciendo "${label}" en español`,
       );
     }
     // El título no se parte en dos líneas y se recorta en vez de solaparse.

@@ -4,6 +4,7 @@ import { rankName } from '@/games/cards';
 import type { CaptureGroup } from '@/games/casino';
 import FaceDownStack from './FaceDownStack';
 import PlayingCard from './PlayingCard';
+import { useT } from '../i18n';
 
 interface CapturedPileProps {
   title: string;
@@ -14,6 +15,7 @@ const STEP_X = 6;
 const STEP_Y = 4;
 
 export default function CapturedPile({ title, groups }: CapturedPileProps) {
+  const t = useT();
   const previousSignature = useRef<string | null>(null);
   const [animatedGroup, setAnimatedGroup] = useState<{ index: number; kind: 'capture' | 'loss' } | null>(null);
   const cardCount = groups.reduce((sum, group) => sum + group.cards.length, 0);
@@ -52,10 +54,10 @@ export default function CapturedPile({ title, groups }: CapturedPileProps) {
   return (
     <div className="space-y-3">
       <p className="text-xs font-bold text-amber-200">
-        {title} · {cardCount} {cardCount === 1 ? 'carta' : 'cartas'}
+        {t(cardCount === 1 ? 'casino.capturedTitleOne' : 'casino.capturedTitleMany', { title, count: cardCount })}
       </p>
       {cardCount === 0 ? (
-        <p className="text-sm text-amber-100/50">Todavía no hay cartas capturadas.</p>
+        <p className="text-sm text-amber-100/50">{t('casino.noCapturedYet')}</p>
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-end gap-4">
@@ -70,7 +72,7 @@ export default function CapturedPile({ title, groups }: CapturedPileProps) {
                 }`}
               >
                 <FaceDownStack count={hiddenCount} size="sm" />
-                <p className="text-xs text-amber-100/60">{hiddenCount} boca abajo</p>
+                <p className="text-xs text-amber-100/60">{t('casino.faceDownCount', { count: hiddenCount })}</p>
               </div>
             )}
             {viraos.map((group, i) => {
@@ -88,7 +90,7 @@ export default function CapturedPile({ title, groups }: CapturedPileProps) {
                   }`}
                 >
                   <CaptureStack cards={group.cards} />
-                  <p className="text-xs font-medium text-amber-700">Virao</p>
+                  <p className="text-xs font-medium text-amber-700">{t('casino.sweepLabel')}</p>
                 </div>
               );
             })}
@@ -97,7 +99,7 @@ export default function CapturedPile({ title, groups }: CapturedPileProps) {
             <ul className="space-y-1">
               {pairs.map((pair, i) => (
                 <li key={i} className="text-xs text-amber-100/80">
-                  Pares de {rankName(pair.rank)} · {pair.size} cartas
+                  {t('casino.pairsOfRank', { rank: rankName(pair.rank), count: pair.size })}
                 </li>
               ))}
             </ul>
@@ -109,6 +111,7 @@ export default function CapturedPile({ title, groups }: CapturedPileProps) {
 }
 
 function CaptureStack({ cards }: { cards: Card[] }) {
+  const t = useT();
   const depth = cards.length - 1;
   const layered = [...cards].reverse();
 
@@ -116,7 +119,7 @@ function CaptureStack({ cards }: { cards: Card[] }) {
     <div
       className="grid"
       style={{ marginRight: depth * STEP_X, marginBottom: depth * STEP_Y }}
-      title="Carta jugada encima de las cartas que se llevó"
+      title={t('casino.captureStackTitle')}
     >
       {layered.map((card, i) => (
         <div

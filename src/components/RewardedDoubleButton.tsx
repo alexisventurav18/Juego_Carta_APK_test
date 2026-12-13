@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Clapperboard } from 'lucide-react';
-import { noteRewardedShownInResults, showRewardedAdForReward } from '@/lib/ads';
+import { useState } from "react";
+import { Clapperboard } from "lucide-react";
+import { useT } from "../i18n";
+import { noteRewardedShownInResults, showRewardedAdForReward } from "@/lib/ads";
 import {
   claimDoubleReward,
   REWARDED_DOUBLE_MAX_PER_DAY,
   rewardedDoublesLeft,
   useEconomy,
-} from '@/lib/economy';
+} from "@/lib/economy";
 
 interface RewardedDoubleButtonProps {
   /** Cantidad ya cobrada que se duplicaría (premio de la rueda o monedas de la victoria). */
@@ -34,8 +35,9 @@ export default function RewardedDoubleButton({
   label,
   inResults = false,
   onResult,
-  className = '',
+  className = "",
 }: RewardedDoubleButtonProps) {
+  const t = useT();
   const economy = useEconomy();
   const [loading, setLoading] = useState(false);
   const left = rewardedDoublesLeft(economy);
@@ -69,12 +71,22 @@ export default function RewardedDoubleButton({
       className={`flex min-h-[44px] w-full touch-manipulation items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-extrabold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       aria-label={
         exhausted
-          ? `${label}: límite de duplicados de hoy alcanzado (5/5)`
-          : `${label}: ver un anuncio y duplicar ${baseAmount} monedas, llevas ${used} de 5 hoy`
+          ? t("store.doubleLimitAria", {
+              label,
+              max: REWARDED_DOUBLE_MAX_PER_DAY,
+            })
+          : t("store.doubleWatchAria", {
+              label,
+              amount: baseAmount,
+              used,
+              max: REWARDED_DOUBLE_MAX_PER_DAY,
+            })
       }
     >
       <Clapperboard className="h-5 w-5 shrink-0" aria-hidden />
-      {loading ? 'Cargando anuncio…' : `${label} · ${used}/5`}
+      {loading
+        ? t("store.loadingAd")
+        : `${label} · ${used}/${REWARDED_DOUBLE_MAX_PER_DAY}`}
     </button>
   );
 }

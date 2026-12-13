@@ -4,6 +4,7 @@ import { claimAllPendingRewards, useEconomy } from '@/lib/economy';
 import { unclaimedAchievementRewards } from '@/lib/achievements';
 import { unclaimedRewards } from '@/lib/missions';
 import { useGameSounds } from '@/hooks/useGameSounds';
+import { useT } from '../i18n';
 
 /**
  * Aviso de fin de partida, DENTRO del panel de resultados (no un toast
@@ -18,6 +19,7 @@ import { useGameSounds } from '@/hooks/useGameSounds';
  * Con la X se descarta sin cobrar (las recompensas siguen pendientes).
  */
 export default function CompletionRow({ show }: { show: boolean }) {
+  const t = useT();
   const economy = useEconomy();
   const { playSound } = useGameSounds();
   const [dismissed, setDismissed] = useState(false);
@@ -27,7 +29,7 @@ export default function CompletionRow({ show }: { show: boolean }) {
     return (
       <div className="completion-row completion-row--claimed" role="status">
         <Check className="h-4 w-4 shrink-0" />
-        <span>¡+{claimed} monedas reclamadas!</span>
+        <span>{t('results.claimedCoins', { coins: claimed })}</span>
       </div>
     );
   }
@@ -39,8 +41,12 @@ export default function CompletionRow({ show }: { show: boolean }) {
   if (!show || count === 0 || total <= 0 || dismissed) return null;
 
   const parts: string[] = [];
-  if (missions.count > 0) parts.push(`${missions.count} ${missions.count === 1 ? 'misión' : 'misiones'}`);
-  if (achievements.count > 0) parts.push(`${achievements.count} ${achievements.count === 1 ? 'logro' : 'logros'}`);
+  if (missions.count > 0)
+    parts.push(t(missions.count === 1 ? 'results.missionOne' : 'results.missionMany', { count: missions.count }));
+  if (achievements.count > 0)
+    parts.push(
+      t(achievements.count === 1 ? 'results.achievementOne' : 'results.achievementMany', { count: achievements.count }),
+    );
 
   const claim = () => {
     const result = claimAllPendingRewards();
@@ -54,15 +60,16 @@ export default function CompletionRow({ show }: { show: boolean }) {
     <div className="completion-row" role="status">
       <Gift className="h-4 w-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 text-left">
-        ¡{parts.join(' y ')} {count === 1 ? 'lista' : 'listas'}! <b>+{total} monedas</b>
+        {t(count === 1 ? 'results.readyOne' : 'results.readyMany', { parts: parts.join(` ${t('results.and')} `) })}{' '}
+        <b>{t('results.rewardCoins', { coins: total })}</b>
       </span>
       <button type="button" className="completion-row__claim" onClick={claim}>
         <Trophy className="h-3.5 w-3.5" aria-hidden />
-        Reclamar todo
+        {t('results.claimAll')}
       </button>
       <button
         type="button"
-        aria-label="Cerrar aviso"
+        aria-label={t('results.dismissNotice')}
         className="completion-row__close"
         onClick={() => setDismissed(true)}
       >

@@ -1,6 +1,7 @@
-import { useSyncExternalStore } from 'react';
-import type { GameState } from '../games/index';
-import { teamOf, type GameId } from '../games/shared';
+import { useSyncExternalStore } from "react";
+import type { TranslationKey } from "../i18n";
+import type { GameState } from "../games/index";
+import { teamOf, type GameId } from "../games/shared";
 import {
   applyMatch,
   claimAllMissions as claimAllMissionsPure,
@@ -10,8 +11,8 @@ import {
   type MatchStats,
   type MissionPeriod,
   type MissionsState,
-} from './missions';
-import { addXp, levelFromXp, xpGainForWin, type XpGain } from './experience';
+} from "./missions";
+import { addXp, levelFromXp, xpGainForWin, type XpGain } from "./experience";
 import {
   claimAllAchievements as claimAllAchievementsPure,
   claimAchievement as claimAchievementPure,
@@ -25,7 +26,7 @@ import {
   type AchievementSnapshot,
   type AchievementsState,
   type DailyStreak,
-} from './achievements';
+} from "./achievements";
 import {
   CARD_BACK_THEMES,
   DEFAULT_VISUAL_PREFS,
@@ -36,7 +37,7 @@ import {
   type MenuTheme,
   type TableTheme,
   type VisualPrefs,
-} from './visualPrefs';
+} from "./visualPrefs";
 
 /**
  * Monedas y cosméticos de Cartas Dominicanas.
@@ -96,30 +97,54 @@ export function defaultRewardedDaily(): RewardedDailyCounts {
 
 /** Acepta unos contadores guardados si tienen forma válida; si no, empieza de cero. */
 export function sanitizeRewardedDaily(value: unknown): RewardedDailyCounts {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return defaultRewardedDaily();
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return defaultRewardedDaily();
   const record = value as Record<string, unknown>;
   const date =
-    typeof record.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(record.date) ? record.date : null;
+    typeof record.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(record.date)
+      ? record.date
+      : null;
   const count = (v: unknown): number =>
-    typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(5, Math.floor(v))) : 0;
-  return { date, doubles: count(record.doubles), freeCoins: count(record.freeCoins) };
+    typeof v === "number" && Number.isFinite(v)
+      ? Math.max(0, Math.min(5, Math.floor(v)))
+      : 0;
+  return {
+    date,
+    doubles: count(record.doubles),
+    freeCoins: count(record.freeCoins),
+  };
 }
 
 /** Contadores de hoy: si la fecha guardada no es hoy, están a 0 (nuevo día). */
-function rewardedToday(state: EconomyState, date: Date = new Date()): RewardedDailyCounts {
+function rewardedToday(
+  state: EconomyState,
+  date: Date = new Date()
+): RewardedDailyCounts {
   return state.rewardedDaily.date === todayKey(date)
     ? state.rewardedDaily
     : { date: todayKey(date), doubles: 0, freeCoins: 0 };
 }
 
 /** ¿Cuántos duplicados con recompensa quedan hoy? */
-export function rewardedDoublesLeft(state: EconomyState, date: Date = new Date()): number {
-  return Math.max(0, REWARDED_DOUBLE_MAX_PER_DAY - rewardedToday(state, date).doubles);
+export function rewardedDoublesLeft(
+  state: EconomyState,
+  date: Date = new Date()
+): number {
+  return Math.max(
+    0,
+    REWARDED_DOUBLE_MAX_PER_DAY - rewardedToday(state, date).doubles
+  );
 }
 
 /** ¿Cuántas monedas gratis de la Tienda quedan hoy? */
-export function rewardedFreeCoinsLeft(state: EconomyState, date: Date = new Date()): number {
-  return Math.max(0, REWARDED_FREE_COINS_MAX_PER_DAY - rewardedToday(state, date).freeCoins);
+export function rewardedFreeCoinsLeft(
+  state: EconomyState,
+  date: Date = new Date()
+): number {
+  return Math.max(
+    0,
+    REWARDED_FREE_COINS_MAX_PER_DAY - rewardedToday(state, date).freeCoins
+  );
 }
 
 /**
@@ -131,15 +156,20 @@ export function rewardedFreeCoinsLeft(state: EconomyState, date: Date = new Date
 export function grantDoubleReward(
   state: EconomyState,
   baseAmount: number,
-  date: Date = new Date(),
+  date: Date = new Date()
 ): { state: EconomyState; granted: number } {
   const today = rewardedToday(state, date);
-  if (baseAmount <= 0 || today.doubles >= REWARDED_DOUBLE_MAX_PER_DAY) return { state, granted: 0 };
+  if (baseAmount <= 0 || today.doubles >= REWARDED_DOUBLE_MAX_PER_DAY)
+    return { state, granted: 0 };
   return {
     state: {
       ...state,
       coins: state.coins + baseAmount,
-      rewardedDaily: { date: today.date, doubles: today.doubles + 1, freeCoins: today.freeCoins },
+      rewardedDaily: {
+        date: today.date,
+        doubles: today.doubles + 1,
+        freeCoins: today.freeCoins,
+      },
     },
     granted: baseAmount,
   };
@@ -151,15 +181,20 @@ export function grantDoubleReward(
  */
 export function grantFreeCoinsReward(
   state: EconomyState,
-  date: Date = new Date(),
+  date: Date = new Date()
 ): { state: EconomyState; granted: number } {
   const today = rewardedToday(state, date);
-  if (today.freeCoins >= REWARDED_FREE_COINS_MAX_PER_DAY) return { state, granted: 0 };
+  if (today.freeCoins >= REWARDED_FREE_COINS_MAX_PER_DAY)
+    return { state, granted: 0 };
   return {
     state: {
       ...state,
       coins: state.coins + REWARDED_FREE_COINS_AMOUNT,
-      rewardedDaily: { date: today.date, doubles: today.doubles, freeCoins: today.freeCoins + 1 },
+      rewardedDaily: {
+        date: today.date,
+        doubles: today.doubles,
+        freeCoins: today.freeCoins + 1,
+      },
     },
     granted: REWARDED_FREE_COINS_AMOUNT,
   };
@@ -168,13 +203,15 @@ export function grantFreeCoinsReward(
 /** Monedas extra por cada nivel de experiencia que se sube al ganar. */
 export const LEVEL_UP_COIN_BONUS = 50;
 
-export type CosmeticCategory = 'cardBack' | 'table' | 'menu';
-export type WinOutcome = 'win' | 'tie' | 'loss';
+export type CosmeticCategory = "cardBack" | "table" | "menu";
+export type WinOutcome = "win" | "tie" | "loss";
 
 export interface ShopItem {
   category: CosmeticCategory;
   id: string;
+  /** Nombre en español del catálogo; la Tienda pinta labelKey traducido. */
   label: string;
+  labelKey: TranslationKey;
   price: number;
 }
 
@@ -187,24 +224,24 @@ const CARD_BACK_PRICES: Record<CardBackTheme, number> = {
   cacao: 0,
   azul: 100,
   rojo: 100,
-  'madera-turquesa': 250,
-  'dominicano-azul': 300,
-  'dominicano-bandera': 400,
+  "madera-turquesa": 250,
+  "dominicano-azul": 300,
+  "dominicano-bandera": 400,
   larimar: 150,
   ambar: 250,
-  'palma-real': 250,
-  'larimar-mar': 300,
+  "palma-real": 250,
+  "larimar-mar": 300,
   carnaval: 150,
   cafetal: 250,
-  'amanecer-caribe': 150,
-  'arena-playa': 250,
+  "amanecer-caribe": 150,
+  "arena-playa": 250,
   selva: 150,
   atardecer: 250,
-  'concho-clasico': 250,
-  'velocidad-nocturna': 250,
-  'aventura-4x4': 150,
+  "concho-clasico": 250,
+  "velocidad-nocturna": 250,
+  "aventura-4x4": 150,
   // Tema de temporada: tier alto de los dorsos nuevos (como Cafetal o Atardecer).
-  'navidad-dominicana': 250,
+  "navidad-dominicana": 250,
 };
 
 const TABLE_PRICES: Record<TableTheme, number> = {
@@ -214,49 +251,58 @@ const TABLE_PRICES: Record<TableTheme, number> = {
   rojo: 150,
   bandera: 300,
   tropical: 350,
-  'mar-caribe': 150,
+  "mar-caribe": 150,
   cana: 250,
-  'arena-playa': 300,
+  "arena-playa": 300,
   selva: 350,
-  'atardecer-mesa': 300,
+  "atardecer-mesa": 300,
 };
 
 const MENU_PRICES: Record<MenuTheme, number> = {
   madera: 0,
   verde: 100,
   azul: 100,
-  'playa-ilustrada': 350,
-  'atardecer-tropical': 350,
-  'fiesta-tropical': 0,
+  "playa-ilustrada": 350,
+  "atardecer-tropical": 350,
+  "fiesta-tropical": 0,
   palmeras: 250,
-  'amanecer-caribe': 350,
+  "amanecer-caribe": 350,
   carnaval: 350,
   cafetal: 350,
 };
 
 export const SHOP_ITEMS: ShopItem[] = [
   ...CARD_BACK_THEMES.map((theme) => ({
-    category: 'cardBack' as const,
+    category: "cardBack" as const,
     id: theme.id,
     label: theme.label,
+    labelKey: theme.labelKey,
     price: CARD_BACK_PRICES[theme.id],
   })),
   ...TABLE_THEMES.map((theme) => ({
-    category: 'table' as const,
+    category: "table" as const,
     id: theme.id,
     label: theme.label,
+    labelKey: theme.labelKey,
     price: TABLE_PRICES[theme.id],
   })),
   ...MENU_THEMES.map((theme) => ({
-    category: 'menu' as const,
+    category: "menu" as const,
     id: theme.id,
     label: theme.label,
+    labelKey: theme.labelKey,
     price: MENU_PRICES[theme.id],
   })),
 ];
 
-export function shopPrice(category: CosmeticCategory, id: string): number | null {
-  return SHOP_ITEMS.find((item) => item.category === category && item.id === id)?.price ?? null;
+export function shopPrice(
+  category: CosmeticCategory,
+  id: string
+): number | null {
+  return (
+    SHOP_ITEMS.find((item) => item.category === category && item.id === id)
+      ?.price ?? null
+  );
 }
 
 export interface EconomyState {
@@ -311,7 +357,7 @@ export function defaultEconomy(): EconomyState {
     ownedTables: [DEFAULT_VISUAL_PREFS.table],
     // La madera era el fondo por defecto anterior y sigue siendo gratis
     // para todos, aunque el default actual sea la Fiesta tropical.
-    ownedMenus: [DEFAULT_VISUAL_PREFS.menu, 'madera'],
+    ownedMenus: [DEFAULT_VISUAL_PREFS.menu, "madera"],
     awarded: [],
     missions: defaultMissions(),
     dailyStreak: defaultDailyStreak(),
@@ -330,7 +376,10 @@ function unique<T>(items: readonly T[]): T[] {
  * suyos los temas que ya tenía equipados (y los gratuitos por defecto),
  * aunque antes no existiera la economía.
  */
-export function migrateEconomy(state: EconomyState, prefs: VisualPrefs): EconomyState {
+export function migrateEconomy(
+  state: EconomyState,
+  prefs: VisualPrefs
+): EconomyState {
   const knownCardBacks = CARD_BACK_THEMES.map(({ id }) => id);
   const knownTables = TABLE_THEMES.map(({ id }) => id);
   const knownMenus = MENU_THEMES.map(({ id }) => id);
@@ -357,7 +406,7 @@ export function migrateEconomy(state: EconomyState, prefs: VisualPrefs): Economy
       ...state.ownedMenus.filter((id) => knownMenus.includes(id)),
       DEFAULT_VISUAL_PREFS.menu,
       // La madera era el fondo por defecto anterior y sigue siendo gratis.
-      'madera',
+      "madera",
       prefs.menu,
     ]),
     awarded: state.awarded.slice(-50),
@@ -368,71 +417,102 @@ export function migrateEconomy(state: EconomyState, prefs: VisualPrefs): Economy
 /** Acepta las misiones guardadas si tienen forma válida; si no, empieza de cero. Al pasar, las pone al día. */
 function sanitizeMissions(missions: unknown): MissionsState {
   if (
-    typeof missions !== 'object' ||
+    typeof missions !== "object" ||
     missions === null ||
     !Array.isArray((missions as MissionsState).daily) ||
     !Array.isArray((missions as MissionsState).weekly)
   ) {
     return defaultMissions();
   }
-  const valid = (list: unknown[]): MissionsState['daily'] =>
+  const valid = (list: unknown[]): MissionsState["daily"] =>
     list
       .filter(
-        (p): p is MissionsState['daily'][number] =>
-          typeof p === 'object' &&
+        (p): p is MissionsState["daily"][number] =>
+          typeof p === "object" &&
           p !== null &&
-          typeof (p as { id?: unknown }).id === 'string' &&
-          typeof (p as { progress?: unknown }).progress === 'number',
+          typeof (p as { id?: unknown }).id === "string" &&
+          typeof (p as { progress?: unknown }).progress === "number"
       )
       .map((p) => ({
         id: p.id,
         progress: Math.max(0, Math.floor(p.progress)),
         claimed: p.claimed === true,
-        games: Array.isArray(p.games) ? p.games.filter((g): g is GameId => typeof g === 'string') : [],
+        games: Array.isArray(p.games)
+          ? p.games.filter((g): g is GameId => typeof g === "string")
+          : [],
       }));
   return refreshMissions({
-    dailyKey: typeof (missions as MissionsState).dailyKey === 'string' ? (missions as MissionsState).dailyKey : null,
+    dailyKey:
+      typeof (missions as MissionsState).dailyKey === "string"
+        ? (missions as MissionsState).dailyKey
+        : null,
     daily: valid((missions as MissionsState).daily),
     weeklyKey:
-      typeof (missions as MissionsState).weeklyKey === 'string' ? (missions as MissionsState).weeklyKey : null,
+      typeof (missions as MissionsState).weeklyKey === "string"
+        ? (missions as MissionsState).weeklyKey
+        : null,
     weekly: valid((missions as MissionsState).weekly),
   });
 }
 
 /** Acepta una racha diaria guardada si tiene forma válida; si no, empieza de cero. */
 function sanitizeDailyStreak(value: unknown): DailyStreak {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return defaultDailyStreak();
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return defaultDailyStreak();
   const record = value as Record<string, unknown>;
   return {
     days:
-      typeof record.days === 'number' && Number.isFinite(record.days) ? Math.max(0, Math.floor(record.days)) : 0,
+      typeof record.days === "number" && Number.isFinite(record.days)
+        ? Math.max(0, Math.floor(record.days))
+        : 0,
     lastDate:
-      typeof record.lastDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(record.lastDate) ? record.lastDate : null,
+      typeof record.lastDate === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(record.lastDate)
+        ? record.lastDate
+        : null,
   };
 }
 
-export function isOwned(state: EconomyState, category: CosmeticCategory, id: string): boolean {
-  if (category === 'cardBack') return state.ownedCardBacks.includes(id as CardBackTheme);
-  if (category === 'table') return state.ownedTables.includes(id as TableTheme);
+export function isOwned(
+  state: EconomyState,
+  category: CosmeticCategory,
+  id: string
+): boolean {
+  if (category === "cardBack")
+    return state.ownedCardBacks.includes(id as CardBackTheme);
+  if (category === "table") return state.ownedTables.includes(id as TableTheme);
   return state.ownedMenus.includes(id as MenuTheme);
 }
 
 export type BuyResult =
   | { ok: true; state: EconomyState }
-  | { ok: false; state: EconomyState; reason: 'owned' | 'funds' | 'unknown' };
+  | { ok: false; state: EconomyState; reason: "owned" | "funds" | "unknown" };
 
-export function buyItem(state: EconomyState, category: CosmeticCategory, id: string): BuyResult {
+export function buyItem(
+  state: EconomyState,
+  category: CosmeticCategory,
+  id: string
+): BuyResult {
   const price = shopPrice(category, id);
-  if (price === null) return { ok: false, state, reason: 'unknown' };
-  if (isOwned(state, category, id)) return { ok: false, state, reason: 'owned' };
-  if (state.coins < price) return { ok: false, state, reason: 'funds' };
+  if (price === null) return { ok: false, state, reason: "unknown" };
+  if (isOwned(state, category, id))
+    return { ok: false, state, reason: "owned" };
+  if (state.coins < price) return { ok: false, state, reason: "funds" };
   const next: EconomyState = {
     ...state,
     coins: state.coins - price,
     ownedCardBacks:
-      category === 'cardBack' ? [...state.ownedCardBacks, id as CardBackTheme] : state.ownedCardBacks,
-    ownedTables: category === 'table' ? [...state.ownedTables, id as TableTheme] : state.ownedTables,
-    ownedMenus: category === 'menu' ? [...state.ownedMenus, id as MenuTheme] : state.ownedMenus,
+      category === "cardBack"
+        ? [...state.ownedCardBacks, id as CardBackTheme]
+        : state.ownedCardBacks,
+    ownedTables:
+      category === "table"
+        ? [...state.ownedTables, id as TableTheme]
+        : state.ownedTables,
+    ownedMenus:
+      category === "menu"
+        ? [...state.ownedMenus, id as MenuTheme]
+        : state.ownedMenus,
   };
   return { ok: true, state: next };
 }
@@ -440,19 +520,23 @@ export function buyItem(state: EconomyState, category: CosmeticCategory, id: str
 /** Clave del día en hora local (AAAA-MM-DD): la recompensa diaria es una por día. */
 export function todayKey(date: Date = new Date()): string {
   const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 
 export function claimDailyReward(
   state: EconomyState,
-  date: Date = new Date(),
+  date: Date = new Date()
 ): { state: EconomyState; granted: number } {
   const today = todayKey(date);
   if (state.lastDailyDate === today) return { state, granted: 0 };
   return {
-    state: { ...state, coins: state.coins + DAILY_REWARD_COINS, lastDailyDate: today },
+    state: {
+      ...state,
+      coins: state.coins + DAILY_REWARD_COINS,
+      lastDailyDate: today,
+    },
     granted: DAILY_REWARD_COINS,
   };
 }
@@ -464,17 +548,24 @@ export function claimDailyReward(
 /* ------------------------------------------------------------------ */
 
 /** Segmentos de la rueda: premio y peso relativo (suman 100). */
-export const DAILY_WHEEL_PRIZES: { amount: number; weight: number; label: string }[] = [
-  { amount: 25, weight: 30, label: '+25' },
-  { amount: 50, weight: 40, label: '+50' },
-  { amount: 100, weight: 20, label: '+100' },
-  { amount: 150, weight: 8, label: '+150' },
-  { amount: 250, weight: 2, label: '¡+250!' },
+export const DAILY_WHEEL_PRIZES: {
+  amount: number;
+  weight: number;
+  label: string;
+}[] = [
+  { amount: 25, weight: 30, label: "+25" },
+  { amount: 50, weight: 40, label: "+50" },
+  { amount: 100, weight: 20, label: "+100" },
+  { amount: 150, weight: 8, label: "+150" },
+  { amount: 250, weight: 2, label: "¡+250!" },
 ];
 
 /** Sortea el premio de la rueda (se puede inyectar el azar en las pruebas). */
 export function rollDailyPrize(random: () => number = Math.random): number {
-  const total = DAILY_WHEEL_PRIZES.reduce((sum, prize) => sum + prize.weight, 0);
+  const total = DAILY_WHEEL_PRIZES.reduce(
+    (sum, prize) => sum + prize.weight,
+    0
+  );
   let roll = random() * total;
   for (const prize of DAILY_WHEEL_PRIZES) {
     roll -= prize.weight;
@@ -484,7 +575,10 @@ export function rollDailyPrize(random: () => number = Math.random): number {
 }
 
 /** ¿Queda la recompensa diaria de hoy por reclamar? */
-export function isDailyAvailable(state: EconomyState, date: Date = new Date()): boolean {
+export function isDailyAvailable(
+  state: EconomyState,
+  date: Date = new Date()
+): boolean {
   return state.lastDailyDate !== todayKey(date);
 }
 
@@ -497,11 +591,21 @@ export function isDailyAvailable(state: EconomyState, date: Date = new Date()): 
 export function claimDailyAmount(
   state: EconomyState,
   amount: number,
-  date: Date = new Date(),
-): { state: EconomyState; granted: number; streakBonus: number; streakDays: number } {
+  date: Date = new Date()
+): {
+  state: EconomyState;
+  granted: number;
+  streakBonus: number;
+  streakDays: number;
+} {
   const today = todayKey(date);
   if (state.lastDailyDate === today || amount <= 0) {
-    return { state, granted: 0, streakBonus: 0, streakDays: state.dailyStreak.days };
+    return {
+      state,
+      granted: 0,
+      streakBonus: 0,
+      streakDays: state.dailyStreak.days,
+    };
   }
   const dailyStreak = recordDailyVisit(state.dailyStreak, date);
   const streakBonus = streakBonusForDay(dailyStreak.days);
@@ -519,47 +623,74 @@ export function claimDailyAmount(
 }
 
 /** Monedas por una victoria, con el bonus de racha incluido. Un empate paga la mitad. */
-export function winRewardAmount(game: GameId, outcome: WinOutcome, streakBefore: number): number {
+export function winRewardAmount(
+  game: GameId,
+  outcome: WinOutcome,
+  streakBefore: number
+): number {
   const base = WIN_REWARDS[game];
-  const streakBonus = Math.min(STREAK_BONUS_MAX, Math.max(0, streakBefore) * STREAK_BONUS_PER_WIN);
+  const streakBonus = Math.min(
+    STREAK_BONUS_MAX,
+    Math.max(0, streakBefore) * STREAK_BONUS_PER_WIN
+  );
   const total = base + streakBonus;
-  return outcome === 'tie' ? Math.floor(total / 2) : total;
+  return outcome === "tie" ? Math.floor(total / 2) : total;
 }
 
 /** ¿Ganó, empató o perdió el jugador del asiento `seat`? Null si la partida no terminó. */
-export function humanOutcome(state: GameState, seat: number): WinOutcome | null {
-  if (state.phase !== 'gameOver') return null;
-  if (state.game === 'casino') {
+export function humanOutcome(
+  state: GameState,
+  seat: number
+): WinOutcome | null {
+  if (state.phase !== "gameOver") return null;
+  if (state.game === "casino") {
     if (state.winnerTeam === null) return null;
-    return state.winnerTeam === teamOf(seat) ? 'win' : 'loss';
+    return state.winnerTeam === teamOf(seat) ? "win" : "loss";
   }
-  if (state.game === 'tresydos') {
+  if (state.game === "tresydos") {
     if (state.winnerSeat === null) return null;
-    return state.winnerSeat === seat ? 'win' : 'loss';
+    return state.winnerSeat === seat ? "win" : "loss";
   }
-  if (state.game === 'cagao') {
+  if (state.game === "cagao") {
     if (state.loserSeat === null) return null;
-    return state.loserSeat === seat ? 'loss' : 'win';
+    return state.loserSeat === seat ? "loss" : "win";
   }
   // robaito
-  if (!state.winnerSeats.includes(seat)) return 'loss';
-  return state.winnerSeats.length > 1 ? 'tie' : 'win';
+  if (!state.winnerSeats.includes(seat)) return "loss";
+  return state.winnerSeats.length > 1 ? "tie" : "win";
 }
 
 /** Huella de una partida terminada: distingue una partida de la siguiente, aunque se repita la sala. */
 export function matchFingerprint(state: GameState): string {
   const playerIds = state.players.map((p) => p.id);
-  if (state.game === 'casino') {
-    return JSON.stringify(['casino', playerIds, state.scores, state.winnerTeam, state.roundNo]);
+  if (state.game === "casino") {
+    return JSON.stringify([
+      "casino",
+      playerIds,
+      state.scores,
+      state.winnerTeam,
+      state.roundNo,
+    ]);
   }
-  if (state.game === 'tresydos') {
-    return JSON.stringify(['tresydos', playerIds, state.wins, state.winnerSeat, state.roundNo]);
+  if (state.game === "tresydos") {
+    return JSON.stringify([
+      "tresydos",
+      playerIds,
+      state.wins,
+      state.winnerSeat,
+      state.roundNo,
+    ]);
   }
-  if (state.game === 'cagao') {
-    return JSON.stringify(['cagao', playerIds, state.loserSeat, state.finishOrder]);
+  if (state.game === "cagao") {
+    return JSON.stringify([
+      "cagao",
+      playerIds,
+      state.loserSeat,
+      state.finishOrder,
+    ]);
   }
   return JSON.stringify([
-    'robaito',
+    "robaito",
     playerIds,
     state.winnerSeats,
     state.piles.map((pile) => pile.length),
@@ -576,19 +707,28 @@ export function recordWin(
   state: EconomyState,
   game: GameId,
   outcome: WinOutcome,
-  matchKey: string,
+  matchKey: string
 ): { state: EconomyState; awarded: number | null; xpGain: XpGain | null } {
-  if (state.awarded.includes(matchKey)) return { state, awarded: null, xpGain: null };
+  if (state.awarded.includes(matchKey))
+    return { state, awarded: null, xpGain: null };
   const awarded = [...state.awarded, matchKey].slice(-50);
-  if (outcome === 'loss') {
+  if (outcome === "loss") {
     return {
-      state: { ...state, streak: 0, gamesPlayed: state.gamesPlayed + 1, losses: state.losses + 1, awarded },
+      state: {
+        ...state,
+        streak: 0,
+        gamesPlayed: state.gamesPlayed + 1,
+        losses: state.losses + 1,
+        awarded,
+      },
       awarded: null,
       xpGain: null,
     };
   }
   const gain = addXp(state.xp, xpGainForWin(game, outcome));
-  const amount = winRewardAmount(game, outcome, state.streak) + LEVEL_UP_COIN_BONUS * gain.levelsGained;
+  const amount =
+    winRewardAmount(game, outcome, state.streak) +
+    LEVEL_UP_COIN_BONUS * gain.levelsGained;
   const newStreak = state.streak + 1;
   return {
     state: {
@@ -611,14 +751,17 @@ export function recordWin(
 /* Almacenamiento (localStorage, como el resto de preferencias)        */
 /* ------------------------------------------------------------------ */
 
-const STORAGE_KEY = 'cartas-dominicanas:economy-v1';
+const STORAGE_KEY = "cartas-dominicanas:economy-v1";
 
 /**
  * Carga la economía guardada (o la inicial) migrando siempre los temas que
  * el jugador ya tiene equipados: son suyos sin pagar nada. Función pura
  * para poder probarla; readStored() solo le pasa el localStorage real.
  */
-export function loadEconomy(raw: string | null, prefs: VisualPrefs): EconomyState {
+export function loadEconomy(
+  raw: string | null,
+  prefs: VisualPrefs
+): EconomyState {
   let state: EconomyState;
   if (!raw) {
     state = migrateEconomy(defaultEconomy(), prefs);
@@ -631,20 +774,31 @@ export function loadEconomy(raw: string | null, prefs: VisualPrefs): EconomyStat
           ...base,
           ...data,
           winsByGame: { ...base.winsByGame, ...(data.winsByGame ?? {}) },
-          ownedCardBacks: Array.isArray(data.ownedCardBacks) ? data.ownedCardBacks : base.ownedCardBacks,
-          ownedTables: Array.isArray(data.ownedTables) ? data.ownedTables : base.ownedTables,
-          ownedMenus: Array.isArray(data.ownedMenus) ? data.ownedMenus : base.ownedMenus,
+          ownedCardBacks: Array.isArray(data.ownedCardBacks)
+            ? data.ownedCardBacks
+            : base.ownedCardBacks,
+          ownedTables: Array.isArray(data.ownedTables)
+            ? data.ownedTables
+            : base.ownedTables,
+          ownedMenus: Array.isArray(data.ownedMenus)
+            ? data.ownedMenus
+            : base.ownedMenus,
           awarded: Array.isArray(data.awarded) ? data.awarded : [],
-          missions: data.missions !== undefined ? (data.missions as MissionsState) : base.missions,
+          missions:
+            data.missions !== undefined
+              ? (data.missions as MissionsState)
+              : base.missions,
           dailyStreak: sanitizeDailyStreak(data.dailyStreak),
           rewardedDaily:
             data.rewardedDaily !== undefined
               ? sanitizeRewardedDaily(data.rewardedDaily)
               : base.rewardedDaily,
           achievements:
-            data.achievements !== undefined ? sanitizeAchievements(data.achievements) : base.achievements,
+            data.achievements !== undefined
+              ? sanitizeAchievements(data.achievements)
+              : base.achievements,
         },
-        prefs,
+        prefs
       );
     } catch {
       state = migrateEconomy(defaultEconomy(), prefs);
@@ -680,8 +834,11 @@ function unlockEarnedAchievements(state: EconomyState): EconomyState {
 
 function readStored(): EconomyState {
   try {
-    if (typeof window === 'undefined') return defaultEconomy();
-    return loadEconomy(window.localStorage.getItem(STORAGE_KEY), getVisualPrefs());
+    if (typeof window === "undefined") return defaultEconomy();
+    return loadEconomy(
+      window.localStorage.getItem(STORAGE_KEY),
+      getVisualPrefs()
+    );
   } catch {
     return migrateEconomy(defaultEconomy(), getVisualPrefs());
   }
@@ -693,7 +850,7 @@ const listeners = new Set<() => void>();
 function save(next: EconomyState): void {
   economy = next;
   try {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     }
   } catch {
@@ -703,8 +860,8 @@ function save(next: EconomyState): void {
   // Respaldo en la nube (A): la copia se sube con debounce. Import
   // dinámico para no crear un ciclo estático con `progress.ts` (que a su
   // vez importa la economía). Sin conexión el juego sigue 100 % local.
-  if (typeof window !== 'undefined') {
-    void import('./progress')
+  if (typeof window !== "undefined") {
+    void import("./progress")
       .then((module) => module.scheduleProgressUpload())
       .catch(() => undefined);
   }
@@ -724,8 +881,13 @@ export function getEconomy(): EconomyState {
 }
 
 /** Recompensa una partida terminada una sola vez. Devuelve las monedas pagadas, o null. */
-export function awardMatch(matchKey: string, game: GameId, outcome: WinOutcome): number | null {
-  return awardMatchWithStats(matchKey, game, outcome, { game, outcome }).awarded;
+export function awardMatch(
+  matchKey: string,
+  game: GameId,
+  outcome: WinOutcome
+): number | null {
+  return awardMatchWithStats(matchKey, game, outcome, { game, outcome })
+    .awarded;
 }
 
 /**
@@ -738,16 +900,17 @@ export function awardMatchWithStats(
   matchKey: string,
   game: GameId,
   outcome: WinOutcome,
-  stats: MatchStats,
+  stats: MatchStats
 ): {
   awarded: number | null;
   xpGain: XpGain | null;
-  completed: import('./missions').MissionDef[];
+  completed: import("./missions").MissionDef[];
   achievements: AchievementDef[];
 } {
   // La huella evita contar dos veces la misma partida, también en las misiones:
   // una vista que se actualice varias veces en gameOver no suma progreso extra.
-  if (economy.awarded.includes(matchKey)) return { awarded: null, xpGain: null, completed: [], achievements: [] };
+  if (economy.awarded.includes(matchKey))
+    return { awarded: null, xpGain: null, completed: [], achievements: [] };
   const result = recordWin(economy, game, outcome, matchKey);
   const beforeMissions = JSON.stringify(result.state.missions);
   const missions = applyMatch(result.state.missions, stats);
@@ -760,17 +923,26 @@ export function awardMatchWithStats(
     modesWonToday: result.state.achievements.modesWonToday.games,
     casinoCapturesThisMatch: stats.capturedCards ?? 0,
     robaitoCardsThisMatch: stats.robaitoCards ?? 0,
-    robaitoWon: game === 'robaito' && outcome !== 'loss',
+    robaitoWon: game === "robaito" && outcome !== "loss",
     wheelStreakDays: result.state.dailyStreak.days,
   };
   const achievements = evaluateAchievements(result.state.achievements, snap, {
-    wonGame: outcome !== 'loss' ? game : undefined,
+    wonGame: outcome !== "loss" ? game : undefined,
   });
   const achievementsChanged = achievements.state !== result.state.achievements;
   if (result.state === economy && !missionsChanged && !achievementsChanged) {
-    return { awarded: result.awarded, xpGain: result.xpGain, completed: [], achievements: [] };
+    return {
+      awarded: result.awarded,
+      xpGain: result.xpGain,
+      completed: [],
+      achievements: [],
+    };
   }
-  save({ ...result.state, missions: missions.state, achievements: achievements.state });
+  save({
+    ...result.state,
+    missions: missions.state,
+    achievements: achievements.state,
+  });
   return {
     awarded: result.awarded,
     xpGain: result.xpGain,
@@ -783,7 +955,11 @@ export function awardMatchWithStats(
 export function claimMissionReward(period: MissionPeriod, id: string): number {
   const result = claimMissionPure(economy.missions, period, id);
   if (result.granted <= 0) return 0;
-  save({ ...economy, coins: economy.coins + result.granted, missions: result.state });
+  save({
+    ...economy,
+    coins: economy.coins + result.granted,
+    missions: result.state,
+  });
   return result.granted;
 }
 
@@ -794,7 +970,11 @@ export function claimMissionReward(period: MissionPeriod, id: string): number {
 export function claimAllMissionRewards(): { granted: number; count: number } {
   const result = claimAllMissionsPure(economy.missions);
   if (result.granted <= 0) return { granted: 0, count: 0 };
-  save({ ...economy, coins: economy.coins + result.granted, missions: result.state });
+  save({
+    ...economy,
+    coins: economy.coins + result.granted,
+    missions: result.state,
+  });
   return { granted: result.granted, count: result.claimed.length };
 }
 
@@ -802,7 +982,11 @@ export function claimAllMissionRewards(): { granted: number; count: number } {
 export function claimAchievementReward(id: string): number {
   const result = claimAchievementPure(economy.achievements, id);
   if (result.granted <= 0) return 0;
-  save({ ...economy, coins: economy.coins + result.granted, achievements: result.state });
+  save({
+    ...economy,
+    coins: economy.coins + result.granted,
+    achievements: result.state,
+  });
   return result.granted;
 }
 
@@ -810,10 +994,17 @@ export function claimAchievementReward(id: string): number {
  * Reclama de una vez todos los logros desbloqueados sin reclamar.
  * Devuelve las monedas totales y cuántos logros se reclamaron.
  */
-export function claimAllAchievementRewards(): { granted: number; count: number } {
+export function claimAllAchievementRewards(): {
+  granted: number;
+  count: number;
+} {
   const result = claimAllAchievementsPure(economy.achievements);
   if (result.granted <= 0) return { granted: 0, count: 0 };
-  save({ ...economy, coins: economy.coins + result.granted, achievements: result.state });
+  save({
+    ...economy,
+    coins: economy.coins + result.granted,
+    achievements: result.state,
+  });
   return { granted: result.granted, count: result.count };
 }
 
@@ -822,7 +1013,11 @@ export function claimAllAchievementRewards(): { granted: number; count: number }
  * escritura: es lo que cobra el botón "Reclamar todo" del aviso de
  * resultados al terminar una partida.
  */
-export function claimAllPendingRewards(): { granted: number; missions: number; achievements: number } {
+export function claimAllPendingRewards(): {
+  granted: number;
+  missions: number;
+  achievements: number;
+} {
   const missions = claimAllMissionsPure(economy.missions);
   const achievements = claimAllAchievementsPure(economy.achievements);
   const granted = missions.granted + achievements.granted;
@@ -833,7 +1028,11 @@ export function claimAllPendingRewards(): { granted: number; missions: number; a
     missions: missions.state,
     achievements: achievements.state,
   });
-  return { granted, missions: missions.claimed.length, achievements: achievements.count };
+  return {
+    granted,
+    missions: missions.claimed.length,
+    achievements: achievements.count,
+  };
 }
 
 /**
@@ -845,11 +1044,15 @@ export function claimAllPendingRewards(): { granted: number; missions: number; a
 export function grantPrizeCoins(
   state: EconomyState,
   key: string,
-  coins: number,
+  coins: number
 ): { state: EconomyState; granted: number } {
   if (coins <= 0 || state.awarded.includes(key)) return { state, granted: 0 };
   return {
-    state: { ...state, coins: state.coins + coins, awarded: [...state.awarded, key].slice(-50) },
+    state: {
+      ...state,
+      coins: state.coins + coins,
+      awarded: [...state.awarded, key].slice(-50),
+    },
     granted: coins,
   };
 }
@@ -959,8 +1162,8 @@ export function claimFreeCoinsReward(): number {
 /** Compra un cosmético. Devuelve si se pudo y por qué no, si no se pudo. */
 export function buyCosmetic(
   category: CosmeticCategory,
-  id: string,
-): { ok: boolean; reason?: 'owned' | 'funds' | 'unknown' } {
+  id: string
+): { ok: boolean; reason?: "owned" | "funds" | "unknown" } {
   const result = buyItem(economy, category, id);
   if (!result.ok) return { ok: false, reason: result.reason };
   save(result.state);

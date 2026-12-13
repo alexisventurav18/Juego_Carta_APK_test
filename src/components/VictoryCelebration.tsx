@@ -6,6 +6,7 @@ import { CONFETTI_COLORS } from '../lib/dominicanPalette';
 import CoinRain from './CoinRain';
 import RewardedDoubleButton from './RewardedDoubleButton';
 import XpGainBar from './XpGainBar';
+import { useT } from '../i18n';
 
 interface VictoryCelebrationProps {
   onContinue: () => void;
@@ -39,12 +40,13 @@ function makePieces() {
 export default function VictoryCelebration({
   onContinue,
   onRematch,
-  title = '¡GANASTE!',
-  message = 'Tu equipo se llevó la partida. Revisa el desglose de puntos.',
-  continueLabel = 'Ver el desglose',
+  title,
+  message,
+  continueLabel,
   rewardCoins = null,
   xpGain = null,
 }: VictoryCelebrationProps) {
+  const t = useT();
   const [pieces] = useState(makePieces);
   const { playSound } = useGameSounds();
   // Duplicado con rewarded de las monedas de esta victoria (una sola vez
@@ -89,13 +91,13 @@ export default function VictoryCelebration({
           className="end-notice-title text-[clamp(2.25rem,13vw,4.5rem)] font-black tracking-tight text-amber-300 drop-shadow-[0_4px_24px_rgba(252,211,77,0.6)] "
           style={{ animation: 'victory-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both, victory-glow 2.4s ease-in-out 700ms infinite' }}
         >
-          {title}
+          {title ?? t('results.victoryTitle')}
         </h2>
-        <p className="end-notice-message text-base text-amber-50">{message}</p>
+        <p className="end-notice-message text-base text-amber-50">{message ?? t('results.victoryMessage')}</p>
         {rewardCoins !== null && rewardCoins > 0 && (
           <p className="end-notice-reward mx-auto flex w-fit items-center gap-2 rounded-full bg-amber-400/20 px-4 py-2 text-base font-extrabold text-amber-300 ring-1 ring-amber-300/60">
             <Coins className="h-5 w-5" aria-hidden />
-            +{rewardCoins + doubled} monedas
+            {t('results.rewardCoins', { coins: rewardCoins + doubled })}
           </p>
         )}
         {/* Duplicar las monedas de la victoria viendo un anuncio rewarded
@@ -106,7 +108,7 @@ export default function VictoryCelebration({
           <div className="mx-auto w-full max-w-xs">
             <RewardedDoubleButton
               baseAmount={rewardCoins}
-              label="Duplicar recompensa"
+              label={t('results.doubleReward')}
               inResults
               onResult={(extra, rewarded) => {
                 if (rewarded && extra > 0) {
@@ -123,12 +125,12 @@ export default function VictoryCelebration({
         )}
         {doubled > 0 && (
           <p className="text-sm font-extrabold text-emerald-300" role="status">
-            ¡Duplicado! +{doubled} monedas extra
+            {t('results.doubled', { coins: doubled })}
           </p>
         )}
         {doubleFailed && doubled === 0 && (
           <p className="text-xs font-bold text-amber-100/70" role="status">
-            No se pudo ver el anuncio completo: no se duplicó nada. Puedes intentarlo de nuevo.
+            {t('results.doubleFailed')}
           </p>
         )}
         <XpGainBar xpGain={xpGain} />
@@ -143,7 +145,7 @@ export default function VictoryCelebration({
               className="btn-gold flex min-h-[48px] items-center gap-2 rounded-lg px-8 py-3 text-base font-extrabold shadow-lg transition-transform active:scale-95"
             >
               <RotateCcw className="h-5 w-5" aria-hidden />
-              Revancha
+              {t('results.rematch')}
             </button>
           )}
           <button
@@ -156,7 +158,7 @@ export default function VictoryCelebration({
               onRematch ? 'btn-wood font-bold' : 'btn-gold'
             }`}
           >
-            {continueLabel}
+            {continueLabel ?? t('results.seeBreakdown')}
           </button>
         </div>
       </div>

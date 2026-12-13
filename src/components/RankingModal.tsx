@@ -7,6 +7,8 @@ import { getPlayerId } from '@/lib/identity';
 import { rankingBoard, seasonClaim, type RankingBoard, type RankingEntry } from '@/lib/rooms';
 import { RANKING_TABS } from '@/lib/tournament';
 import { useGameSounds } from '@/hooks/useGameSounds';
+import { useT } from '../i18n';
+import { translateServerMessage } from '@/lib/functionsError';
 import Avatar from './avatar/Avatar';
 
 /**
@@ -16,6 +18,7 @@ import Avatar from './avatar/Avatar';
  * derrota 0); aquí solo se piden y se muestran.
  */
 export default function RankingModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const [tab, setTab] = useState<GameId | 'all'>('all');
   const [board, setBoard] = useState<RankingBoard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,7 +38,7 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
         if (!cancelled) setBoard(data);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'No se pudo cargar el ranking.');
+        if (!cancelled) setError(err instanceof Error ? translateServerMessage(err.message) : t('social.rankingLoadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -58,7 +61,7 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
         if (granted > 0) playSound('coin');
       })
       .catch((err) => {
-        setClaimError(err instanceof Error ? err.message : 'No se pudo reclamar el premio.');
+        setClaimError(err instanceof Error ? translateServerMessage(err.message) : t('social.claimPrizeError'));
       })
       .finally(() => setClaiming(false));
   };
@@ -71,7 +74,7 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
       role="dialog"
-      aria-label="Ranking"
+      aria-label={t('common.ranking')}
       onClick={onClose}
     >
       <div
@@ -81,21 +84,21 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
         <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
           <h2 className="flex min-w-0 items-center gap-2 text-base font-extrabold text-amber-50">
             <Trophy className="h-5 w-5 shrink-0 text-amber-300" aria-hidden />
-            <span className="truncate">Ranking</span>
+            <span className="truncate">{t('common.ranking')}</span>
             {board && <span className="shrink-0 text-xs font-bold text-amber-100/60">· {board.season}</span>}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar el ranking"
+            aria-label={t('social.closeRanking')}
             className="wood-chip grid h-10 w-10 shrink-0 touch-manipulation place-items-center rounded-lg transition-transform active:scale-95"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-1.5" role="tablist" aria-label="Ranking por modo">
-          {RANKING_TABS.map(({ id, label }) => (
+        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-1.5" role="tablist" aria-label={t('social.rankingByMode')}>
+          {RANKING_TABS.map(({ id, label, labelKey }) => (
             <button
               key={id}
               type="button"
@@ -106,20 +109,24 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
                 tab === id ? 'btn-gold' : 'btn-wood'
               }`}
             >
-              {label}
+              {labelKey ? t(labelKey) : label}
             </button>
           ))}
         </div>
 
         {claimed ? (
           <p className="mb-3 shrink-0 rounded-xl bg-amber-400/15 px-3 py-2 text-center text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/50" role="status">
-            ¡Puesto {claimed.place} de la temporada pasada! +{claimed.coins} monedas.
+            {t('social.lastSeasonPlace', { place: claimed.place, coins: claimed.coins })}
           </p>
         ) : (
           <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
             <p className="text-xs leading-snug text-amber-100/70">
-              Victoria: Casino {WIN_REWARDS.casino} · Tres y Dos {WIN_REWARDS.tresydos} · Robaíto{' '}
-              {WIN_REWARDS.robaito} · Cagao {WIN_REWARDS.cagao} puntos (empate, la mitad).
+              {t('social.winPoints', {
+                casino: WIN_REWARDS.casino,
+                tresydos: WIN_REWARDS.tresydos,
+                robaito: WIN_REWARDS.robaito,
+                cagao: WIN_REWARDS.cagao,
+              })}
             </p>
             <button
               type="button"
@@ -128,7 +135,7 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
               className="btn-gold flex shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-extrabold transition-transform active:scale-95 disabled:opacity-60"
             >
               <Gift className="h-3.5 w-3.5" aria-hidden />
-              {claiming ? 'Reclamando…' : 'Reclamar premio de temporada'}
+              {claiming ? t('social.claiming') : t('social.claimSeasonPrize')}
             </button>
           </div>
         )}
@@ -142,7 +149,7 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
           {loading ? (
             <p className="flex items-center justify-center gap-2 py-8 text-sm font-bold text-amber-100/70">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              Cargando el ranking…
+              {t('social.loadingRanking')}
             </p>
           ) : error ? (
             <p className="py-8 text-center text-sm font-bold text-rose-200" role="alert">
@@ -150,7 +157,7 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
             </p>
           ) : !board || board.entries.length === 0 ? (
             <p className="py-8 text-center text-sm text-amber-100/70">
-              Aún no hay puntos esta temporada. ¡Gana una partida y estrena la tabla!
+              {t('social.emptySeason')}
             </p>
           ) : (
             <ol className="space-y-1.5">
@@ -160,7 +167,7 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
               {board.me && !board.entries.some((entry) => entry.playerId === board.me?.playerId) && (
                 <li className="mt-2">
                   <p className="mb-1 text-center text-xs font-bold text-amber-100/60">
-                    {myRank ? `Tu puesto: #${myRank}` : 'Estás fuera del top 100'}
+                    {myRank ? t('social.yourPlace', { rank: myRank }) : t('social.outsideTop100')}
                   </p>
                   <RankingRow entry={board.me} rank={myRank ?? 0} isMe />
                 </li>
@@ -174,6 +181,7 @@ export default function RankingModal({ onClose }: { onClose: () => void }) {
 }
 
 function RankingRow({ entry, rank, isMe }: { entry: RankingEntry; rank: number; isMe: boolean }) {
+  const t = useT();
   return (
     <li
       className={`flex items-center gap-2 rounded-xl px-2.5 py-2 ring-1 ${
@@ -201,12 +209,12 @@ function RankingRow({ entry, rank, isMe }: { entry: RankingEntry; rank: number; 
           )}
           {isMe && (
             <span className="shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-950">
-              Tú
+              {t('common.you')}
             </span>
           )}
         </span>
         <span className="block text-[11px] font-bold text-amber-100/60">
-          {entry.wins}V · {entry.losses}D · {entry.matches} partidas
+          {t('social.recordWithLosses', { wins: entry.wins, losses: entry.losses, matches: entry.matches })}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1 text-sm font-extrabold text-amber-300">

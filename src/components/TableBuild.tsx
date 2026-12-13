@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Build } from '@/games/casinoCapture';
 import CartaUI from './CartaUI';
 import type { TeamColor } from './table/teamColors';
+import { useT } from '../i18n';
 
 interface TableBuildProps {
   build: Build;
@@ -20,6 +21,7 @@ interface TableBuildProps {
  * al alto de la carta (dvh), así se ve igual en móvil vertical, horizontal y escritorio.
  */
 export default function TableBuild({ build, selected, disabled, onSelect, team }: TableBuildProps) {
+  const t = useT();
   const previousSize = useRef(build.cards.length);
   const previousKind = useRef(build.kind);
   const [celebrating, setCelebrating] = useState(false);
@@ -40,8 +42,8 @@ export default function TableBuild({ build, selected, disabled, onSelect, team }
     return () => window.clearTimeout(timer);
   }, [celebrating]);
 
-  const etiqueta = `${build.kind === 'pairs' ? 'Par' : 'Suma'} ${build.value}`;
-  const ariaLabel = team ? `${etiqueta} de ${team.label}` : etiqueta;
+  const etiqueta = t(build.kind === 'pairs' ? 'casino.pairLabel' : 'casino.sumLabel', { value: build.value });
+  const ariaLabel = team ? t('casino.buildOfTeam', { build: etiqueta, team: t(team.labelKey) }) : etiqueta;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
@@ -92,7 +94,7 @@ export default function TableBuild({ build, selected, disabled, onSelect, team }
       ))}
       {celebrating && (
         <span className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-stone-900 shadow-md">
-          ¡Pares!
+          {t('casino.pairsCelebration')}
         </span>
       )}
     </div>

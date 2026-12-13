@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { Coins, ShoppingBag, X } from 'lucide-react';
+import { useEffect, useRef } from "react";
+import { Coins, ShoppingBag, X } from "lucide-react";
+import { useT } from "../i18n";
 
 /**
  * Diálogo de confirmación de compra, compartido por la Tienda y por
@@ -25,6 +26,7 @@ export default function BuyConfirmDialog({
   onConfirm,
   onCancel,
 }: BuyConfirmDialogProps) {
+  const t = useT();
   // Momento en que se abrió el diálogo: el segundo toque de un doble toque
   // que lo abrió caería sobre el fondo y lo cerraría de inmediato; se
   // ignoran los toques fuera durante los primeros 350 ms.
@@ -34,10 +36,10 @@ export default function BuyConfirmDialog({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
+      if (e.key === "Escape") onCancel();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
   return (
@@ -55,14 +57,17 @@ export default function BuyConfirmDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 id="buy-confirm-title" className="flex items-center gap-2 text-base font-extrabold text-amber-50">
+          <h3
+            id="buy-confirm-title"
+            className="flex items-center gap-2 text-base font-extrabold text-amber-50"
+          >
             <ShoppingBag className="h-5 w-5 text-amber-300" aria-hidden />
-            Confirmar compra
+            {t("store.confirmPurchase")}
           </h3>
           <button
             type="button"
             onClick={onCancel}
-            aria-label="Cancelar la compra"
+            aria-label={t("store.cancelPurchase")}
             className="wood-chip grid h-9 w-9 shrink-0 touch-manipulation place-items-center rounded-lg transition-transform active:scale-95"
           >
             <X className="h-4 w-4" />
@@ -70,18 +75,21 @@ export default function BuyConfirmDialog({
         </div>
 
         <p className="text-[13px] text-amber-100/85">
-          ¿Comprar «{itemLabel}» por {price === 0 ? 'gratis' : `${price} monedas`}?
+          {price === 0
+            ? t("store.buyQuestionFree", { label: itemLabel })
+            : t("store.buyQuestion", { label: itemLabel, price })}
         </p>
         <p className="mt-1 flex items-center gap-1 text-[13px] font-bold text-amber-300">
           <Coins className="h-4 w-4" aria-hidden />
-          Tienes {coins} monedas{canAfford ? ` · te quedarían ${coins - price}` : ''}
+          {t("store.youHaveCoins", { coins })}
+          {canAfford ? t("store.wouldHaveLeft", { left: coins - price }) : ""}
         </p>
         {!canAfford && (
           <p
             role="alert"
             className="mt-2 rounded-lg bg-rose-500/20 px-2 py-1.5 text-[13px] font-bold text-rose-200 ring-1 ring-rose-300/40"
           >
-            Te faltan {short} monedas para «{itemLabel}».
+            {t("store.missingCoinsForItem", { short, label: itemLabel })}
           </p>
         )}
 
@@ -92,7 +100,7 @@ export default function BuyConfirmDialog({
             onClick={onCancel}
             className="btn-wood min-h-[44px] flex-1 touch-manipulation rounded-lg px-2 text-[13px] font-extrabold transition-transform active:scale-95"
           >
-            Cancelar
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -100,7 +108,7 @@ export default function BuyConfirmDialog({
             disabled={!canAfford}
             className="btn-gold min-h-[44px] flex-1 touch-manipulation rounded-lg px-2 text-[13px] font-extrabold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Comprar y equipar
+            {t("store.buyAndEquip")}
           </button>
         </div>
       </div>

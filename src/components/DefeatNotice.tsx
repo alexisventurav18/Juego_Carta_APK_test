@@ -1,5 +1,6 @@
 import { HeartCrack, RotateCcw } from 'lucide-react';
 import { useGameSounds } from '@/hooks/useGameSounds';
+import { useT } from '../i18n';
 
 interface DefeatNoticeProps {
   onContinue: () => void;
@@ -14,10 +15,11 @@ interface DefeatNoticeProps {
 export default function DefeatNotice({
   onContinue,
   onRematch,
-  title = 'Perdiste la partida',
-  message = 'El otro equipo llegó primero a 21. Revisa el desglose para ver dónde se decidió.',
-  continueLabel = 'Ver el desglose',
+  title,
+  message,
+  continueLabel,
 }: DefeatNoticeProps) {
+  const t = useT();
   const { playSound } = useGameSounds();
 
   return (
@@ -38,9 +40,9 @@ export default function DefeatNotice({
           className="end-notice-title text-[clamp(2rem,11vw,3.75rem)] font-black tracking-tight text-rose-300 drop-shadow-[0_4px_24px_rgba(253,164,175,0.35)] "
           style={{ animation: 'victory-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both, defeat-shake 500ms ease-in-out 750ms both' }}
         >
-          {title}
+          {title ?? t('results.defeatTitle')}
         </h2>
-        <p className="end-notice-message text-base text-amber-50">{message}</p>
+        <p className="end-notice-message text-base text-amber-50">{message ?? t('results.defeatMessage')}</p>
         <div className="end-notice-actions flex flex-col items-center gap-2.5">
           {onRematch && (
             <button
@@ -52,7 +54,7 @@ export default function DefeatNotice({
               className="btn-gold flex min-h-[48px] items-center gap-2 rounded-lg px-8 py-3 text-base font-extrabold shadow-lg transition-transform active:scale-95"
             >
               <RotateCcw className="h-5 w-5" aria-hidden />
-              Revancha
+              {t('results.rematch')}
             </button>
           )}
           <button
@@ -63,7 +65,7 @@ export default function DefeatNotice({
             }}
             className="btn-wood min-h-[44px] rounded-lg px-6 py-3 text-sm font-bold shadow-lg transition-transform active:scale-95"
           >
-            {continueLabel}
+            {continueLabel ?? t('results.seeBreakdown')}
           </button>
         </div>
       </div>

@@ -8,6 +8,9 @@ import { tickerLoopSeconds } from '../src/lib/tournament';
 // con el texto desplazándose, y se oculta solo a los ~10 s.
 const ticker = readFileSync('src/components/TournamentTicker.tsx', 'utf8');
 const css = readFileSync('src/index.css', 'utf8');
+// Tras la i18n, el texto español vive en el diccionario y el componente usa
+// la clave: se afirman ambas cosas (clave en el fuente + texto exacto).
+const social = readFileSync('src/i18n/strings/social.ts', 'utf8');
 
 describe('marquesina del torneo: duración de una vuelta', () => {
   it('un texto corto no va demasiado deprisa (mínimo 8 s)', () => {
@@ -41,6 +44,10 @@ describe('marquesina del torneo: comportamiento', () => {
 
   it('al tocarla se abre el torneo', () => {
     assert.ok(ticker.includes('onClick={onOpen}'), 'tocar el aviso llama a onOpen');
-    assert.ok(ticker.includes('Aviso del torneo:'), 'el botón anuncia qué abre');
+    assert.ok(ticker.includes("aria-label={t('social.tickerAria', { text })}"), 'el botón anuncia qué abre (clave social.tickerAria)');
+    assert.ok(
+      social.includes("'social.tickerAria': 'Aviso del torneo: {text}. Tocar para ver el torneo.'"),
+      'diccionario social: "Aviso del torneo:" sigue en español (social.tickerAria)',
+    );
   });
 });

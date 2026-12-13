@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SPLASH_DURATION_MS, splashStep } from '@/lib/splash';
+import { useT } from '../i18n';
 
 /**
  * Pantalla de bienvenida: cartas que se reparten en abanico sobre la mesa de
@@ -20,6 +21,7 @@ const FAN_CARDS = [
 ] as const;
 
 export default function SplashScreen({ onDone }: { onDone: () => void }) {
+  const t = useT();
   const [progress, setProgress] = useState(0);
   const doneRef = useRef(false);
 
@@ -41,7 +43,7 @@ export default function SplashScreen({ onDone }: { onDone: () => void }) {
     <div
       role="status"
       aria-live="polite"
-      aria-label="Cargando Cartas Dominicanas"
+      aria-label={t('menu.splashLoadingAria')}
       className="splash-screen wood-stage fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 overflow-hidden px-6"
     >
       {/* Mazo que baraja detrás del abanico: tres dorsos que se cruzan. */}
@@ -93,7 +95,7 @@ export default function SplashScreen({ onDone }: { onDone: () => void }) {
           <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500 transition-[width] duration-100" style={{ width: `${progress}%` }} />
         </div>
         <p className="mt-2 text-center text-sm font-bold text-amber-200">
-          {splashStep(progress)} <span className="text-amber-100/60">{progress}%</span>
+          {t(splashStep(progress))} <span className="text-amber-100/60">{progress}%</span>
         </p>
       </div>
     </div>

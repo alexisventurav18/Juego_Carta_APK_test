@@ -21,6 +21,8 @@ import CasinoTable from './CasinoTable';
 import RobaitoTable from './robaito/RobaitoTable';
 import TresYDosTable from './TresYDosTable';
 import { PANEL_BUTTON } from './wood/styles';
+import { useT } from '../i18n';
+import { translateServerMessage } from '@/lib/functionsError';
 
 /** Qué partida local se va a jugar: el juego, tu nombre y cuántos jugadores habrá en total (tú + bots). */
 export interface OfflineSetup {
@@ -41,6 +43,7 @@ const NOTICE_MS = 4000;
  * corre en este dispositivo: no hay sala, cuenta ni red. Tú siempre eres el asiento 0.
  */
 export default function OfflineBotGame({ game, playerName, playerCount, onLeave }: OfflineBotGameProps) {
+  const t = useT();
   // Tu nivel sale de tu experiencia; los bots se sientan cerca de ti (±5) y
   // ese nivel no cambia en toda la partida (los jugadores se fijan al crearla).
   const humanLevel = useMemo(() => levelFromXp(getEconomy().xp).level, []);
@@ -91,7 +94,7 @@ export default function OfflineBotGame({ game, playerName, playerCount, onLeave 
       const step = botStep(state);
       if (!step) return;
       if ('error' in step.result) {
-        setNotice(step.result.error);
+        setNotice(translateServerMessage(step.result.error));
         if (botRetries < BOT_MAX_RETRIES) {
           botRetryTimerRef.current = window.setTimeout(
             () => setBotRetries((value) => value + 1),
@@ -120,7 +123,7 @@ export default function OfflineBotGame({ game, playerName, playerCount, onLeave 
   const move = (nextMove: CasinoMove | TresYDosMove | CagaoMove | RobaitoMove) => {
     const result = applyGameMove(state, HUMAN_SEAT, nextMove);
     if ('error' in result) {
-      setNotice(result.error);
+      setNotice(translateServerMessage(result.error));
       return;
     }
     setState(result.state);
@@ -156,13 +159,13 @@ export default function OfflineBotGame({ game, playerName, playerCount, onLeave 
     seat: HUMAN_SEAT,
     onLeave: () => setConfirmLeave(true),
     notice,
-    roomLabel: `${GAMES[game].name} · contra bots · sin conexión`,
+    roomLabel: t('room.offlineRoomLabel', { game: GAMES[game].name }),
     onDealingChange: handleDealingChange,
     onRematch: rematch,
     resultFooter: isGameFinished(state) ? (
       <button type="button" onClick={rematchWithAd} className={PANEL_BUTTON}>
         <RotateCcw className="h-4 w-4" />
-        Jugar otra partida
+        {t('room.playAnother')}
       </button>
     ) : undefined,
   };

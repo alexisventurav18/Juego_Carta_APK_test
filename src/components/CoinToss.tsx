@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useT, type TranslationKey } from '../i18n';
 
 type Side = 'cara' | 'cruz';
 
@@ -7,9 +8,11 @@ interface CoinTossProps {
 }
 
 const FLIP_MS = 1600;
-const SIDE_LABEL: Record<Side, string> = { cara: 'Cara', cruz: 'Cruz' };
+// Etiquetas como claves i18n: se traducen al pintar, no al cargar el módulo.
+const SIDE_LABEL: Record<Side, TranslationKey> = { cara: 'results.heads', cruz: 'results.tails' };
 
 export default function CoinToss({ onDone }: CoinTossProps) {
+  const t = useT();
   const [choice, setChoice] = useState<Side | null>(null);
   const [result, setResult] = useState<Side | null>(null);
   const [settled, setSettled] = useState(false);
@@ -32,18 +35,18 @@ export default function CoinToss({ onDone }: CoinTossProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
       <div className="wood-panel w-full max-w-sm space-y-6 p-6 text-center sm:p-8">
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-amber-200/80">Volado inicial</p>
+          <p className="text-sm font-semibold text-amber-200/80">{t('results.coinTossKicker')}</p>
           <h2 className="text-2xl font-extrabold text-amber-50">
-            {result === null ? 'Cara o cruz' : settled ? (humanWon ? 'Ganaste el volado' : 'Perdiste el volado') : 'Lanzando...'}
+            {result === null ? t('results.headsOrTails') : settled ? (humanWon ? t('results.tossWon') : t('results.tossLost')) : t('results.tossing')}
           </h2>
           <p className="text-sm text-amber-100/80">
             {result === null
-              ? 'Elige un lado. Si pierdes el volado, repartes tú esta ronda.'
+              ? t('results.tossPickSide')
               : settled
                 ? humanWon
-                  ? 'El bot reparte y tú empiezas jugando.'
-                  : 'Tú repartes y juegas al final de la ronda.'
-                : 'La moneda está en el aire.'}
+                  ? t('results.tossWonDetail')
+                  : t('results.tossLostDetail')
+                : t('results.coinInAir')}
           </p>
         </div>
 
@@ -56,8 +59,8 @@ export default function CoinToss({ onDone }: CoinTossProps) {
               transition: result === null ? 'none' : `transform ${FLIP_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)`,
             }}
           >
-            <CoinFace label="Cara" />
-            <CoinFace label="Cruz" back />
+            <CoinFace label={t('results.heads')} />
+            <CoinFace label={t('results.tails')} back />
           </div>
         </div>
 
@@ -70,7 +73,7 @@ export default function CoinToss({ onDone }: CoinTossProps) {
                 onClick={() => flip(side)}
                 className="btn-wood min-h-[44px] rounded-lg px-4 py-3 font-bold transition-transform active:scale-95"
               >
-                {SIDE_LABEL[side]}
+                {t(SIDE_LABEL[side])}
               </button>
             ))}
           </div>
@@ -81,7 +84,7 @@ export default function CoinToss({ onDone }: CoinTossProps) {
               onClick={() => onDone(humanWon)}
               className="btn-gold min-h-[44px] w-full rounded-lg px-5 py-2.5 text-sm font-extrabold transition-transform active:scale-95"
             >
-              Empezar partida
+              {t('results.startMatch')}
             </button>
           )
         )}

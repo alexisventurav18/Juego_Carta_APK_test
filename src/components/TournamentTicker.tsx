@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { tickerLoopSeconds } from '@/lib/tournament';
+import { useT } from '../i18n';
 
 /**
  * Aviso del torneo como marquesina fina entre el encabezado y las tarjetas.
@@ -18,6 +19,7 @@ import { tickerLoopSeconds } from '@/lib/tournament';
 const HIDE_DELAY_MS = 1500;
 
 export default function TournamentTicker({ text, onOpen }: { text: string; onOpen: () => void }) {
+  const t = useT();
   const [visible, setVisible] = useState(true);
   const [gone, setGone] = useState(false);
   // La duración se fija al montar: la cuenta atrás del texto puede cambiar
@@ -44,7 +46,7 @@ export default function TournamentTicker({ text, onOpen }: { text: string; onOpe
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Aviso del torneo: ${text}. Tocar para ver el torneo.`}
+        aria-label={t('social.tickerAria', { text })}
         className="btn-wood flex h-[28px] w-full touch-manipulation items-center overflow-hidden rounded-full px-3 text-[12px] font-bold text-amber-200 transition-transform active:scale-[0.99]"
       >
         <span

@@ -13,6 +13,7 @@
  */
 
 import type { GameId } from '../games/shared';
+import type { TranslationKey } from '../i18n';
 
 /** Iconos (nombres de lucide-react) que el modal mapea a componentes. */
 export type AchievementIcon =
@@ -31,8 +32,13 @@ export type AchievementIcon =
 
 export interface AchievementDef {
   id: string;
+  /** Título en español (compatibilidad); al pintar se usa `titleKey`. */
   title: string;
+  /** Descripción en español (compatibilidad); al pintar se usa `descriptionKey`. */
   description: string;
+  /** Claves i18n del título y la descripción: se traducen al pintar, no aquí. */
+  titleKey: TranslationKey;
+  descriptionKey: TranslationKey;
   icon: AchievementIcon;
   /** Monedas que cobra el jugador al reclamar el logro. */
   reward: number;
@@ -56,6 +62,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'primera-casino',
     title: 'Primera mano ganada',
     description: 'Gana tu primera partida de Casino.',
+    titleKey: 'profile.achievementPrimeraCasinoTitle',
+    descriptionKey: 'profile.achievementPrimeraCasinoDescription',
     icon: 'spade',
     reward: 50,
     target: 1,
@@ -64,6 +72,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'primera-tresydos',
     title: 'Tres y Dos, ¡cantado!',
     description: 'Gana tu primera partida de Tres y Dos.',
+    titleKey: 'profile.achievementPrimeraTresydosTitle',
+    descriptionKey: 'profile.achievementPrimeraTresydosDescription',
     icon: 'trophy',
     reward: 50,
     target: 1,
@@ -72,6 +82,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'primera-cagao',
     title: 'Sobreviviente',
     description: 'Gana tu primera partida de El Cagao sin quedarte con el A♠.',
+    titleKey: 'profile.achievementPrimeraCagaoTitle',
+    descriptionKey: 'profile.achievementPrimeraCagaoDescription',
     icon: 'skull',
     reward: 50,
     target: 1,
@@ -80,6 +92,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'primera-robaito',
     title: 'Manos rápidas',
     description: 'Gana tu primera partida de El Robaíto.',
+    titleKey: 'profile.achievementPrimeraRobaitoTitle',
+    descriptionKey: 'profile.achievementPrimeraRobaitoDescription',
     icon: 'zap',
     reward: 50,
     target: 1,
@@ -88,6 +102,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'racha-5',
     title: 'En llamas',
     description: 'Gana 5 partidas seguidas.',
+    titleKey: 'profile.achievementRacha5Title',
+    descriptionKey: 'profile.achievementRacha5Description',
     icon: 'flame',
     reward: 100,
     target: 5,
@@ -96,6 +112,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'racha-10',
     title: 'Imparable',
     description: 'Gana 10 partidas seguidas.',
+    titleKey: 'profile.achievementRacha10Title',
+    descriptionKey: 'profile.achievementRacha10Description',
     icon: 'crown',
     reward: 250,
     target: 10,
@@ -104,6 +122,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'cuatro-modos-dia',
     title: 'Todoterreno total',
     description: 'Gana en los 4 modos el mismo día.',
+    titleKey: 'profile.achievementCuatroModosDiaTitle',
+    descriptionKey: 'profile.achievementCuatroModosDiaDescription',
     icon: 'layers',
     reward: 200,
     target: 4,
@@ -112,6 +132,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'cien-partidas',
     title: 'Veterano de mesa',
     description: 'Juega 100 partidas.',
+    titleKey: 'profile.achievementCienPartidasTitle',
+    descriptionKey: 'profile.achievementCienPartidasDescription',
     icon: 'star',
     reward: 150,
     target: 100,
@@ -120,6 +142,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'nivel-10',
     title: 'Estrella en ascenso',
     description: 'Llega al nivel 10.',
+    titleKey: 'profile.achievementNivel10Title',
+    descriptionKey: 'profile.achievementNivel10Description',
     icon: 'target',
     reward: 100,
     target: 10,
@@ -128,6 +152,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'cazador-casino',
     title: 'Cazador de mesa',
     description: 'Captura 20 cartas o más en una partida de Casino.',
+    titleKey: 'profile.achievementCazadorCasinoTitle',
+    descriptionKey: 'profile.achievementCazadorCasinoDescription',
     icon: 'coins',
     reward: 100,
     target: 1,
@@ -137,6 +163,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'roba-todo',
     title: 'El Robaíto mayor',
     description: 'Gana El Robaíto con 30 cartas o más en tu paquete.',
+    titleKey: 'profile.achievementRobaTodoTitle',
+    descriptionKey: 'profile.achievementRobaTodoDescription',
     icon: 'sparkles',
     reward: 150,
     target: 1,
@@ -146,6 +174,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'rueda-7',
     title: 'Una semana de suerte',
     description: 'Gira la rueda diaria 7 días seguidos.',
+    titleKey: 'profile.achievementRueda7Title',
+    descriptionKey: 'profile.achievementRueda7Description',
     icon: 'calendar',
     reward: 150,
     target: 7,

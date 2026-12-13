@@ -25,6 +25,10 @@ import { MemoryStore } from './memoryStore';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf-8');
 
+// Tras la i18n, el texto español vive en el diccionario y el componente usa
+// la clave: se afirman ambas cosas (clave en el fuente + texto exacto).
+const social = read('src/i18n/strings/social.ts');
+
 const KEY_A = 'clave-secreta-de-ana-0123456789';
 const KEY_B = 'clave-secreta-de-beto-012345678';
 const KEY_C = 'clave-secreta-de-carla-01234567';
@@ -530,23 +534,42 @@ describe('torneos privados (cliente): cableado', () => {
 
   it('el modal tiene la sección Privados: crear, unirse por código, tabla y reclamo', () => {
     const modal = read('src/components/TournamentModal.tsx');
-    assert.ok(modal.includes('Privados'), 'TournamentModal: sección "Privados"');
-    assert.ok(modal.includes('Crear torneo privado'), 'TournamentModal: crear con modo y duración');
+    assert.ok(modal.includes("t('social.privateTournaments')"), 'TournamentModal: sección "Privados" (clave social.privateTournaments)');
+    assert.ok(social.includes("'social.privateTournaments': 'Privados'"), 'diccionario social: "Privados" sigue en español (social.privateTournaments)');
+    assert.ok(
+      modal.includes("t('social.createPrivateTournament')"),
+      'TournamentModal: crear con modo y duración (clave social.createPrivateTournament)',
+    );
+    assert.ok(
+      social.includes("'social.createPrivateTournament': 'Crear torneo privado'"),
+      'diccionario social: "Crear torneo privado" sigue en español (social.createPrivateTournament)',
+    );
     assert.ok(modal.includes('createPrivateTournament('), 'TournamentModal: crear llama al servidor');
-    assert.ok(modal.includes('Unirse con un código'), 'TournamentModal: unirse por código');
+    assert.ok(modal.includes("t('social.joinWithCode')"), 'TournamentModal: unirse por código (clave social.joinWithCode)');
+    assert.ok(social.includes("'social.joinWithCode': 'Unirse con un código'"), 'diccionario social: "Unirse con un código" sigue en español (social.joinWithCode)');
     assert.ok(modal.includes('joinPrivateTournament('), 'TournamentModal: unirse llama al servidor');
-    assert.ok(modal.includes('Copiar código'), 'TournamentModal: el código se puede copiar para compartirlo');
+    assert.ok(modal.includes("t('social.copyCode')"), 'TournamentModal: el código se puede copiar para compartirlo (clave social.copyCode)');
+    assert.ok(social.includes("'social.copyCode': 'Copiar código'"), 'diccionario social: "Copiar código" sigue en español (social.copyCode)');
     assert.ok(modal.includes('claimPrivateTournament('), 'TournamentModal: reclamar llama al servidor');
     assert.ok(modal.includes("claimPrize(`tournament:${tournament.id}`"), 'TournamentModal: el premio usa la clave del torneo privado');
     assert.ok(modal.includes('privateTournaments()'), 'TournamentModal: la lista viene del servidor');
-    assert.ok(modal.includes('/8 jugadores'), 'TournamentModal: muestra el cupo de 8');
+    assert.ok(
+      modal.includes("t('social.createdByPlayers', { name: tournament.creatorName, count: tournament.playerCount })"),
+      'TournamentModal: muestra el cupo de 8 (clave social.createdByPlayers)',
+    );
+    assert.ok(
+      social.includes("'social.createdByPlayers': 'De {name} · {count}/8 jugadores'"),
+      'diccionario social: "/8 jugadores" sigue en español (social.createdByPlayers)',
+    );
     assert.ok(!modal.includes('privateTournamentAwardsForMatch'), 'TournamentModal: sin cálculo de puntos en el cliente');
   });
 
   it('el torneo del fin de semana sigue intacto en el modal', () => {
     const modal = read('src/components/TournamentModal.tsx');
     assert.ok(modal.includes('tournamentInfo()'), 'TournamentModal: el torneo del fin de semana sigue cargando');
-    assert.ok(modal.includes('Jugar torneo'), 'TournamentModal: "Jugar torneo" sigue ahí');
-    assert.ok(modal.includes('Clasificación'), 'TournamentModal: la clasificación del fin de semana sigue ahí');
+    assert.ok(modal.includes("t('social.playTournament')"), 'TournamentModal: "Jugar torneo" sigue ahí (clave social.playTournament)');
+    assert.ok(social.includes("'social.playTournament': 'Jugar torneo'"), 'diccionario social: "Jugar torneo" sigue en español (social.playTournament)');
+    assert.ok(modal.includes("t('social.standings')"), 'TournamentModal: la clasificación del fin de semana sigue ahí (clave social.standings)');
+    assert.ok(social.includes("'social.standings': 'Clasificación'"), 'diccionario social: "Clasificación" sigue en español (social.standings)');
   });
 });

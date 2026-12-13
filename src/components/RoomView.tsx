@@ -28,20 +28,28 @@ import TresYDosTable from './TresYDosTable';
 import CagaoTable from './CagaoTable';
 import RobaitoTable from './robaito/RobaitoTable';
 import CoinToss from './CoinToss';
+import { t as translate, useT, type TranslationKey } from '../i18n';
+import { matchesServerMessage, translateServerMessage } from '@/lib/functionsError';
 
 interface RoomViewProps {
   roomId: string;
   onLeave: () => void;
 }
 
-// Errores tras los cuales no tiene sentido seguir en la sala.
-const FATAL_MESSAGES = ['Esta sala ya no existe.', 'No estás en esta sala.'];
+// Errores tras los cuales no tiene sentido seguir en la sala, por clave del
+// servidor: la comparación casa el mensaje en español o ya traducido.
+const FATAL_MESSAGE_KEYS: TranslationKey[] = ['server.roomGone', 'server.notInRoom'];
+
+function isFatalMessage(message: string): boolean {
+  return FATAL_MESSAGE_KEYS.some((key) => matchesServerMessage(message, key));
+}
 
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : 'Algo salió mal. Inténtalo de nuevo.';
+  return err instanceof Error ? translateServerMessage(err.message) : translate('room.genericError');
 }
 
 export default function RoomView({ roomId, onLeave }: RoomViewProps) {
+  const t = useT();
   const [playerId] = useState(getPlayerId);
   // Sala que se está viendo: empieza siendo la de la prop y cambia sin pasar
   // por el menú al entrar a una revancha (App no se toca: el `key` sigue
@@ -296,7 +304,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
           if (!active) return;
           const message = errorMessage(err);
           setConnection('offline');
-          if (FATAL_MESSAGES.includes(message) || versionRef.current === -1) setLoadError(message);
+          if (isFatalMessage(message) || versionRef.current === -1) setLoadError(message);
           else setNotice(message);
         });
     };
@@ -442,7 +450,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
     if (loadTimedOut) {
       return (
         <StatusMessage
-          message="No se pudo cargar la sala. Revisa tu conexión."
+          message={t('room.loadRoomFailed')}
           onRetry={() => {
             versionRef.current = -1;
             setRoom(null);
@@ -455,14 +463,14 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
     }
     return (
       <div className="wood-stage safe-screen flex items-center justify-center">
-        <p className="text-center text-sm text-amber-100/80">Cargando sala...</p>
+        <p className="text-center text-sm text-amber-100/80">{t('room.loadingRoom')}</p>
       </div>
     );
   }
 
   const seat = room.players.findIndex((p) => p.id === playerId);
   if (seat === -1) {
-    return <StatusMessage message="No estás en esta sala." onLeave={onLeave} />;
+    return <StatusMessage message={t('room.notInRoom')} onLeave={onLeave} />;
   }
 
   const run = async (action: () => Promise<RoomRow>) => {
@@ -479,7 +487,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
 
   const startGame = () => {
     if (!canStartGame(room.game, room.players.length)) {
-      setNotice(`Este juego necesita ${GAMES[room.game].playerCountLabel.toLowerCase()}.`);
+      setNotice(t('room.gameNeedsPlayers', { label: GAMES[room.game].playerCountLabel.toLowerCase() }));
       return;
     }
     if (room.game === 'casino' && room.players.some(isBotPlayer)) {
@@ -516,7 +524,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
         code: next.code,
         game: next.game,
         fromId: playerId,
-        fromName: oldRoom.players.find((p) => p.id === playerId)?.name ?? 'Jugador',
+        fromName: oldRoom.players.find((p) => p.id === playerId)?.name ?? t('common.player'),
         at: Date.now(),
       };
       const sendInvite = subscriptionRef.current
@@ -577,7 +585,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
       seat,
       // El botón "Salir" de la mesa pide confirmación antes de abandonar.
       onLeave: () => setConfirmLeave(true),
-      roomLabel: `${info.name} · Sala ${room.code}`,
+      roomLabel: t('room.roomLabel', { game: info.name, code: room.code }),
       connection: shownConnection,
       onRetry: retryConnection,
       notice,
@@ -599,7 +607,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
             className="btn-gold inline-flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2 text-sm font-extrabold active:scale-95"
           >
             <RotateCcw className="h-4 w-4" />
-            Jugar otra partida
+            {t('room.playAnother')}
           </button>
         ) : undefined,
     };
@@ -647,7 +655,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
             <p className="min-w-0 flex-1">{abandonNoticeText(abandonedNames)}</p>
             <button
               type="button"
-              aria-label="Cerrar aviso"
+              aria-label={t('room.closeNotice')}
               onClick={() => setAbandonedNames([])}
               className="flex min-h-[32px] min-w-[32px] shrink-0 items-center justify-center rounded-lg bg-black/15 text-stone-900 transition-transform active:scale-95"
             >
@@ -668,7 +676,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
             className="fixed left-1/2 top-[6.75rem] z-50 flex w-[min(92vw,26rem)] flex-col gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-left text-xs font-bold text-white shadow-xl ring-1 ring-emerald-300/60 sm:text-sm"
           >
             <p>
-              {rematchInvite.fromName} te invita a la revancha de {GAMES[rematchInvite.game].name}
+              {t('room.rematchInviteText', { name: rematchInvite.fromName, game: GAMES[rematchInvite.game].name })}
             </p>
             <div className="flex gap-2">
               <button
@@ -677,14 +685,14 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
                 disabled={joiningRematch}
                 className="btn-gold min-h-[44px] flex-1 rounded-lg px-3 py-2 text-sm font-extrabold transition-transform active:scale-95 disabled:opacity-60"
               >
-                {joiningRematch ? 'Entrando…' : 'Unirse a la revancha'}
+                {joiningRematch ? t('room.joining') : t('room.joinRematch')}
               </button>
               <button
                 type="button"
                 onClick={() => setRematchInvite(null)}
                 className="btn-wood min-h-[44px] rounded-lg px-3 py-2 text-sm font-bold transition-transform active:scale-95"
               >
-                Descartar
+                {t('room.dismiss')}
               </button>
             </div>
           </div>
@@ -699,7 +707,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
             onConfirm={leaveGame}
             onCancel={() => setConfirmLeave(false)}
             busy={leavingGame}
-            busyLabel="Saliendo…"
+            busyLabel={t('room.leaving')}
           />
         )}
       </div>
@@ -731,7 +739,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
           className="wood-chip inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-transform active:scale-95 sm:gap-2 sm:text-sm"
         >
           <ArrowLeft className="h-4 w-4" />
-          Salir de la sala
+          {t('room.leaveRoomButton')}
         </button>
         <div className="flex items-center gap-3">
           <div className="text-right">
@@ -760,10 +768,10 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
           {shownConnection === 'connected' && <Wifi className="h-3 w-3" />}
           {shownConnection === 'offline' && <WifiOff className="h-3 w-3" />}
           {shownConnection === 'connecting' && <LoaderCircle className="h-3 w-3 animate-spin" />}
-          {shownConnection === 'connected' ? 'Conectado al servidor' : shownConnection === 'offline' ? 'Sin conexión. Reintentando...' : 'Conectando al servidor...'}
+          {shownConnection === 'connected' ? t('room.connected') : shownConnection === 'offline' ? t('room.offlineRetrying') : t('room.connecting')}
           {shownConnection === 'offline' && (
             <button type="button" onClick={retryConnection} className="ml-1 rounded-full bg-black/25 px-2 py-0.5 font-bold text-amber-50 underline">
-              Reintentar
+              {t('common.retry')}
             </button>
           )}
         </div>
@@ -793,6 +801,7 @@ export default function RoomView({ roomId, onLeave }: RoomViewProps) {
 }
 
 function StatusMessage({ message, onRetry, onLeave }: { message: string; onRetry?: () => void; onLeave: () => void }) {
+  const t = useT();
   return (
     <div className="wood-stage safe-screen flex flex-col items-center justify-center gap-4 px-4 text-center">
       <p className="max-w-md text-amber-50">{message}</p>
@@ -803,7 +812,7 @@ function StatusMessage({ message, onRetry, onLeave }: { message: string; onRetry
             onClick={onRetry}
             className="btn-gold min-h-[44px] rounded-lg px-5 py-2.5 text-sm font-extrabold transition-transform active:scale-95"
           >
-            Reintentar
+            {t('common.retry')}
           </button>
         )}
         <button
@@ -811,7 +820,7 @@ function StatusMessage({ message, onRetry, onLeave }: { message: string; onRetry
           onClick={onLeave}
           className="btn-wood min-h-[44px] rounded-lg px-5 py-2.5 text-sm font-bold transition-transform active:scale-95"
         >
-          Volver al inicio
+          {t('room.backHome')}
         </button>
       </div>
     </div>

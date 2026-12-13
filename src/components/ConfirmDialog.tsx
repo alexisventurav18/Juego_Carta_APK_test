@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { LogOut, X } from 'lucide-react';
+import { useT } from '../i18n';
 
 /**
  * Diálogo genérico de confirmación, con el mismo estilo visual que
@@ -26,12 +27,15 @@ export default function ConfirmDialog({
   title,
   message,
   confirmLabel,
-  cancelLabel = 'Cancelar',
+  cancelLabel,
   busy = false,
   busyLabel,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const t = useT();
+  // Sin etiqueta propia, «Cancelar» sale del diccionario común.
+  const cancelText = cancelLabel ?? t('common.cancel');
   // Momento en que se abrió el diálogo: el segundo toque de un doble toque
   // que lo abrió caería sobre el fondo y lo cerraría de inmediato; se
   // ignoran los toques fuera durante los primeros 350 ms.
@@ -68,7 +72,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            aria-label={cancelLabel}
+            aria-label={cancelText}
             className="wood-chip grid h-9 w-9 shrink-0 touch-manipulation place-items-center rounded-lg transition-transform active:scale-95 disabled:opacity-60"
           >
             <X className="h-4 w-4" />
@@ -85,7 +89,7 @@ export default function ConfirmDialog({
             disabled={busy}
             className="btn-wood min-h-[44px] flex-1 touch-manipulation rounded-lg px-2 text-[13px] font-extrabold transition-transform active:scale-95 disabled:opacity-60"
           >
-            {cancelLabel}
+            {cancelText}
           </button>
           <button
             type="button"

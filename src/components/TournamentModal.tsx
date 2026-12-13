@@ -20,6 +20,8 @@ import {
 } from '@/lib/rooms';
 import { formatCountdown, TOURNAMENT_PRIZES } from '@/lib/tournament';
 import { useGameSounds } from '@/hooks/useGameSounds';
+import { useT } from '../i18n';
+import { translateServerMessage } from '@/lib/functionsError';
 import Avatar from './avatar/Avatar';
 
 /**
@@ -36,6 +38,7 @@ export default function TournamentModal({
   /** Lanza el matchmaking ("Jugar online") en el modo del torneo. */
   onPlayTournament: (game: GameId) => void;
 }) {
+  const t = useT();
   const [data, setData] = useState<TournamentData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export default function TournamentModal({
         if (!cancelled) setData(info);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'No se pudo cargar el torneo.');
+        if (!cancelled) setError(err instanceof Error ? translateServerMessage(err.message) : t('social.tournamentLoadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -80,7 +83,7 @@ export default function TournamentModal({
       })
       .catch((err) => {
         if (!cancelled)
-          setPrivatesError(err instanceof Error ? err.message : 'No se pudieron cargar los torneos privados.');
+          setPrivatesError(err instanceof Error ? translateServerMessage(err.message) : t('social.privateLoadError'));
       })
       .finally(() => {
         if (!cancelled) setPrivatesLoading(false);
@@ -93,7 +96,7 @@ export default function TournamentModal({
   const reloadPrivates = () => {
     void privateTournaments()
       .then((list) => setPrivates(list.tournaments))
-      .catch((err) => setPrivatesError(err instanceof Error ? err.message : 'No se pudieron cargar los torneos privados.'));
+      .catch((err) => setPrivatesError(err instanceof Error ? translateServerMessage(err.message) : t('social.privateLoadError')));
   };
 
   const createPrivate = () => {
@@ -105,7 +108,7 @@ export default function TournamentModal({
         reloadPrivates();
       })
       .catch((err) => {
-        setCreateError(err instanceof Error ? err.message : 'No se pudo crear el torneo privado.');
+        setCreateError(err instanceof Error ? translateServerMessage(err.message) : t('social.createPrivateError'));
       })
       .finally(() => setCreating(false));
   };
@@ -120,7 +123,7 @@ export default function TournamentModal({
         reloadPrivates();
       })
       .catch((err) => {
-        setJoinError(err instanceof Error ? err.message : 'No se pudo unir al torneo privado.');
+        setJoinError(err instanceof Error ? translateServerMessage(err.message) : t('social.joinPrivateError'));
       })
       .finally(() => setJoining(false));
   };
@@ -142,7 +145,7 @@ export default function TournamentModal({
       .catch((err) => {
         setClaimPrivateError((prev) => ({
           ...prev,
-          [tournament.id]: err instanceof Error ? err.message : 'No se pudo reclamar el premio.',
+          [tournament.id]: err instanceof Error ? translateServerMessage(err.message) : t('social.claimPrizeError'),
         }));
       })
       .finally(() => setClaimingPrivate(null));
@@ -187,7 +190,7 @@ export default function TournamentModal({
         if (granted > 0) playSound('coin');
       })
       .catch((err) => {
-        setClaimError(err instanceof Error ? err.message : 'No se pudo reclamar el premio.');
+        setClaimError(err instanceof Error ? translateServerMessage(err.message) : t('social.claimPrizeError'));
       })
       .finally(() => setClaiming(false));
   };
@@ -196,16 +199,16 @@ export default function TournamentModal({
     tournament?.status === 'upcoming' ? tournament.startsAt : tournament?.endsAt;
   const countdownLabel =
     tournament?.status === 'upcoming'
-      ? 'Empieza en'
+      ? t('social.startsIn')
       : tournament?.status === 'active'
-        ? 'Termina en'
-        : 'Terminado';
+        ? t('social.endsIn')
+        : t('social.ended');
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
       role="dialog"
-      aria-label="Torneo"
+      aria-label={t('common.tournament')}
       onClick={onClose}
     >
       <div
@@ -215,7 +218,7 @@ export default function TournamentModal({
         <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
           <h2 className="flex min-w-0 items-center gap-2 text-base font-extrabold text-amber-50">
             <Trophy className="h-5 w-5 shrink-0 text-amber-300" aria-hidden />
-            <span className="truncate">Torneo</span>
+            <span className="truncate">{t('common.tournament')}</span>
             {tournament && (
               <span className="shrink-0 rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-extrabold text-amber-300 ring-1 ring-amber-300/50">
                 {GAMES[tournament.game].name}
@@ -225,7 +228,7 @@ export default function TournamentModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar el torneo"
+            aria-label={t('social.closeTournament')}
             className="wood-chip grid h-10 w-10 shrink-0 touch-manipulation place-items-center rounded-lg transition-transform active:scale-95"
           >
             <X className="h-4 w-4" />
@@ -236,7 +239,7 @@ export default function TournamentModal({
           {loading ? (
             <p className="flex items-center justify-center gap-2 py-8 text-sm font-bold text-amber-100/70">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              Cargando el torneo…
+              {t('social.loadingTournament')}
             </p>
           ) : error ? (
             <p className="py-8 text-center text-sm font-bold text-rose-200" role="alert">
@@ -244,7 +247,7 @@ export default function TournamentModal({
             </p>
           ) : !tournament ? (
             <p className="py-8 text-center text-sm text-amber-100/70">
-              No hay torneo en este momento. Vuelve el fin de semana.
+              {t('social.noTournamentNow')}
             </p>
           ) : (
             <div className="space-y-4">
@@ -254,8 +257,7 @@ export default function TournamentModal({
                   {countdownTarget ? formatCountdown(countdownTarget - now) : '—'}
                 </p>
                 <p className="mt-1 text-xs leading-snug text-amber-100/70">
-                  Cada victoria en {GAMES[tournament.game].name} suma puntos de torneo. Juega todo lo
-                  que quieras mientras dure.
+                  {t('social.tournamentHowItWorks', { game: GAMES[tournament.game].name })}
                 </p>
               </div>
 
@@ -266,14 +268,14 @@ export default function TournamentModal({
                     className="flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1.5 text-xs font-extrabold text-amber-300 ring-1 ring-amber-300/60"
                   >
                     <Trophy className="h-3.5 w-3.5" aria-hidden />
-                    {index + 1}º: {coins} monedas
+                    {t('social.podiumPrize', { place: index + 1, coins })}
                   </span>
                 ))}
               </div>
 
               {claimed ? (
                 <p className="rounded-xl bg-amber-400/15 px-3 py-2 text-center text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/50" role="status">
-                  ¡Puesto {claimed.place} del torneo! +{claimed.coins} monedas.
+                  {t('social.tournamentPlace', { place: claimed.place, coins: claimed.coins })}
                 </p>
               ) : (
                 <div className="flex flex-wrap items-center justify-center gap-2">
@@ -284,7 +286,7 @@ export default function TournamentModal({
                       className="btn-gold flex touch-manipulation items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-extrabold transition-transform active:scale-95"
                     >
                       <Play className="h-4 w-4" aria-hidden />
-                      Jugar torneo
+                      {t('social.playTournament')}
                     </button>
                   )}
                   {canClaim && (
@@ -295,7 +297,7 @@ export default function TournamentModal({
                       className="btn-gold flex touch-manipulation items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-extrabold transition-transform active:scale-95 disabled:opacity-60"
                     >
                       <Gift className="h-4 w-4" aria-hidden />
-                      {claiming ? 'Reclamando…' : 'Reclamar premio'}
+                      {claiming ? t('social.claiming') : t('social.claimPrize')}
                     </button>
                   )}
                 </div>
@@ -308,11 +310,11 @@ export default function TournamentModal({
 
               <section>
                 <h3 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-amber-50">
-                  Clasificación
+                  {t('social.standings')}
                 </h3>
                 {entries.length === 0 ? (
                   <p className="py-3 text-center text-sm text-amber-100/70">
-                    Nadie ha sumado puntos todavía. ¡Sé el primero!
+                    {t('social.nobodyScoredYetFirst')}
                   </p>
                 ) : (
                   <ol className="space-y-1.5">
@@ -322,7 +324,7 @@ export default function TournamentModal({
                     {me && !entries.some((entry) => entry.playerId === me.playerId) && (
                       <li className="mt-2">
                         <p className="mb-1 text-center text-xs font-bold text-amber-100/60">
-                          {myRank ? `Tu puesto: #${myRank}` : 'Aún no has sumado puntos'}
+                          {myRank ? t('social.yourPlace', { rank: myRank }) : t('social.noPointsYet')}
                         </p>
                         <TournamentRow entry={me} rank={myRank ?? 0} isMe />
                       </li>
@@ -337,20 +339,19 @@ export default function TournamentModal({
             <section className="mt-5 border-t border-amber-100/15 pt-4">
               <h3 className="mb-1 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-amber-50">
                 <Users className="h-4 w-4 text-amber-300" aria-hidden />
-                Privados
+                {t('social.privateTournaments')}
               </h3>
               <p className="mb-3 text-xs leading-snug text-amber-100/70">
-                Crea un torneo solo con tus amigos: eliges el modo y cuánto dura. Solo suman las
-                partidas online entre participantes del torneo, en su modo. Premios 500/300/150.
+                {t('social.privateHowItWorks')}
               </p>
 
               <div className="mb-3 rounded-xl bg-black/25 p-3 ring-1 ring-amber-100/10">
                 <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-amber-100/70">
-                  Crear torneo privado
+                  {t('social.createPrivateTournament')}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="sr-only" htmlFor="priv-game">
-                    Modo del torneo
+                    {t('social.tournamentMode')}
                   </label>
                   <select
                     id="priv-game"
@@ -365,7 +366,7 @@ export default function TournamentModal({
                     ))}
                   </select>
                   <label className="sr-only" htmlFor="priv-duration">
-                    Duración del torneo
+                    {t('social.tournamentDuration')}
                   </label>
                   <select
                     id="priv-duration"
@@ -386,7 +387,7 @@ export default function TournamentModal({
                     className="btn-gold flex touch-manipulation items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-extrabold transition-transform active:scale-95 disabled:opacity-60"
                   >
                     <Plus className="h-4 w-4" aria-hidden />
-                    {creating ? 'Creando…' : 'Crear'}
+                    {creating ? t('social.creating') : t('social.create')}
                   </button>
                 </div>
                 {createError && (
@@ -398,17 +399,17 @@ export default function TournamentModal({
 
               <div className="mb-3 rounded-xl bg-black/25 p-3 ring-1 ring-amber-100/10">
                 <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-amber-100/70">
-                  Unirse con un código
+                  {t('social.joinWithCode')}
                 </p>
                 <div className="flex items-center gap-2">
                   <label className="sr-only" htmlFor="priv-code">
-                    Código del torneo privado
+                    {t('social.privateTournamentCode')}
                   </label>
                   <input
                     id="priv-code"
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-                    placeholder="Código de 6 letras"
+                    placeholder={t('social.codePlaceholder')}
                     autoCapitalize="characters"
                     autoComplete="off"
                     className="min-w-0 flex-1 touch-manipulation rounded-lg bg-amber-950/60 px-2.5 py-2 font-mono text-sm font-bold uppercase tracking-widest text-amber-50 ring-1 ring-amber-100/20 placeholder:text-amber-100/40"
@@ -420,7 +421,7 @@ export default function TournamentModal({
                     className="btn-gold flex shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-extrabold transition-transform active:scale-95 disabled:opacity-60"
                   >
                     <UserPlus className="h-4 w-4" aria-hidden />
-                    {joining ? 'Uniendo…' : 'Unirse'}
+                    {joining ? t('social.joining') : t('social.join')}
                   </button>
                 </div>
                 {joinError && (
@@ -433,7 +434,7 @@ export default function TournamentModal({
               {privatesLoading ? (
                 <p className="flex items-center justify-center gap-2 py-4 text-sm font-bold text-amber-100/70">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                  Cargando tus torneos…
+                  {t('social.loadingYourTournaments')}
                 </p>
               ) : privatesError ? (
                 <p className="py-4 text-center text-sm font-bold text-rose-200" role="alert">
@@ -441,7 +442,7 @@ export default function TournamentModal({
                 </p>
               ) : privates.length === 0 ? (
                 <p className="py-3 text-center text-sm text-amber-100/70">
-                  Aún no tienes torneos privados. Crea uno o únete con un código.
+                  {t('social.noPrivateYet')}
                 </p>
               ) : (
                 <ul className="space-y-3">
@@ -490,6 +491,7 @@ function PrivateTournamentCard({
   claimed: { coins: number; place: number } | null;
   claimError: string | null;
 }) {
+  const t = useT();
   const myRank = tournament.me?.rank ?? null;
   return (
     <li className="rounded-xl bg-black/25 p-3 ring-1 ring-amber-100/10">
@@ -498,17 +500,17 @@ function PrivateTournamentCard({
           {GAMES[tournament.game].name}
         </span>
         <span className="min-w-0 flex-1 truncate text-xs font-bold text-amber-100/70">
-          De {tournament.creatorName} · {tournament.playerCount}/8 jugadores
+          {t('social.createdByPlayers', { name: tournament.creatorName, count: tournament.playerCount })}
         </span>
         <span className="shrink-0 font-mono text-xs font-extrabold tabular-nums text-amber-50">
           {tournament.status === 'active'
-            ? `Termina en ${formatCountdown(tournament.endsAt - now)}`
-            : 'Terminado'}
+            ? `${t('social.endsIn')} ${formatCountdown(tournament.endsAt - now)}`
+            : t('social.ended')}
         </span>
       </div>
 
       <div className="mt-2 flex items-center gap-2">
-        <span className="text-xs font-bold text-amber-100/70">Código:</span>
+        <span className="text-xs font-bold text-amber-100/70">{t('social.codeLabel')}</span>
         <span className="font-mono text-sm font-extrabold tracking-widest text-amber-50">{tournament.code}</span>
         <button
           type="button"
@@ -518,12 +520,12 @@ function PrivateTournamentCard({
           {copiedCode === tournament.code ? (
             <>
               <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden />
-              Copiado
+              {t('social.copied')}
             </>
           ) : (
             <>
               <Copy className="h-3.5 w-3.5" aria-hidden />
-              Copiar código
+              {t('social.copyCode')}
             </>
           )}
         </button>
@@ -531,7 +533,7 @@ function PrivateTournamentCard({
 
       {tournament.entries.length === 0 ? (
         <p className="py-2 text-center text-xs text-amber-100/70">
-          Nadie ha sumado puntos todavía. ¡Juega contra otro participante!
+          {t('social.nobodyScoredYetPlay')}
         </p>
       ) : (
         <ol className="mt-2 space-y-1.5">
@@ -546,7 +548,7 @@ function PrivateTournamentCard({
           {tournament.me && !tournament.entries.some((entry) => entry.playerId === tournament.me?.playerId) && (
             <li className="mt-2">
               <p className="mb-1 text-center text-xs font-bold text-amber-100/60">
-                {myRank ? `Tu puesto: #${myRank}` : 'Aún no has sumado puntos'}
+                {myRank ? t('social.yourPlace', { rank: myRank }) : t('social.noPointsYet')}
               </p>
               <TournamentRow entry={tournament.me} rank={myRank ?? 0} isMe />
             </li>
@@ -556,10 +558,10 @@ function PrivateTournamentCard({
 
       {claimed ? (
         <p className="mt-2 rounded-xl bg-amber-400/15 px-3 py-2 text-center text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/50" role="status">
-          ¡Puesto {claimed.place} del torneo! +{claimed.coins} monedas.
+          {t('social.tournamentPlace', { place: claimed.place, coins: claimed.coins })}
         </p>
       ) : tournament.claimed ? (
-        <p className="mt-2 text-center text-xs font-bold text-amber-100/60">Ya reclamaste el premio de este torneo.</p>
+        <p className="mt-2 text-center text-xs font-bold text-amber-100/60">{t('social.alreadyClaimedPrivate')}</p>
       ) : tournament.canClaim ? (
         <div className="mt-2 flex justify-center">
           <button
@@ -569,7 +571,7 @@ function PrivateTournamentCard({
             className="btn-gold flex touch-manipulation items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-extrabold transition-transform active:scale-95 disabled:opacity-60"
           >
             <Gift className="h-4 w-4" aria-hidden />
-            {claiming ? 'Reclamando…' : 'Reclamar premio'}
+            {claiming ? t('social.claiming') : t('social.claimPrize')}
           </button>
         </div>
       ) : null}
@@ -583,6 +585,7 @@ function PrivateTournamentCard({
 }
 
 function TournamentRow({ entry, rank, isMe }: { entry: TournamentEntry; rank: number; isMe: boolean }) {
+  const t = useT();
   return (
     <li
       className={`flex items-center gap-2 rounded-xl px-2.5 py-2 ring-1 ${
@@ -610,12 +613,12 @@ function TournamentRow({ entry, rank, isMe }: { entry: TournamentEntry; rank: nu
           )}
           {isMe && (
             <span className="shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-950">
-              Tú
+              {t('common.you')}
             </span>
           )}
         </span>
         <span className="block text-[11px] font-bold text-amber-100/60">
-          {entry.wins}V · {entry.matches} partidas
+          {t('social.record', { wins: entry.wins, matches: entry.matches })}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1 text-sm font-extrabold text-amber-300">

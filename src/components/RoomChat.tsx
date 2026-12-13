@@ -7,6 +7,7 @@ import {
   QUICK_MESSAGES,
   type RoomChatMessage,
 } from '../lib/roomChat';
+import { useT } from '../i18n';
 
 interface RoomChatProps {
   /** Último mensaje válido que se muestra como aviso (null si no hay ninguno visible). */
@@ -37,6 +38,7 @@ interface RoomChatProps {
  * Subir...) y en el centro está la mano, así que ahí no tapa nada.
  */
 export default function RoomChat({ toast, myId, myName, onSend, defaultOpen = false, defaultTab = 'emojis' }: RoomChatProps) {
+  const t = useT();
   const [open, setOpen] = useState(defaultOpen);
   const [tab, setTab] = useState<'emojis' | 'quick'>(defaultTab);
   const lastSentRef = useRef<number | null>(null);
@@ -82,10 +84,10 @@ export default function RoomChat({ toast, myId, myName, onSend, defaultOpen = fa
       {open && (
         <div className="fixed bottom-[136px] left-3 z-50 flex max-h-[62dvh] w-[min(92vw,320px)] flex-col gap-2 overflow-hidden rounded-2xl bg-stone-900/95 p-3 text-amber-50 shadow-2xl ring-1 ring-white/15">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-extrabold">Chat de mesa</p>
+            <p className="text-sm font-extrabold">{t('room.chatTitle')}</p>
             <button
               type="button"
-              aria-label="Cerrar chat"
+              aria-label={t('room.closeChat')}
               onClick={() => setOpen(false)}
               className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg bg-white/10 text-amber-50 transition-transform active:scale-95"
             >
@@ -93,7 +95,7 @@ export default function RoomChat({ toast, myId, myName, onSend, defaultOpen = fa
             </button>
           </div>
 
-          <div role="tablist" aria-label="Secciones del chat" className="flex shrink-0 gap-1 rounded-xl bg-white/5 p-1">
+          <div role="tablist" aria-label={t('room.chatSections')} className="flex shrink-0 gap-1 rounded-xl bg-white/5 p-1">
             <button
               type="button"
               role="tab"
@@ -114,7 +116,7 @@ export default function RoomChat({ toast, myId, myName, onSend, defaultOpen = fa
                 tab === 'quick' ? 'bg-amber-400/25 text-amber-200 ring-1 ring-amber-300/50' : 'text-amber-100/70'
               }`}
             >
-              Mensajes
+              {t('room.messagesTab')}
             </button>
           </div>
 
@@ -124,7 +126,7 @@ export default function RoomChat({ toast, myId, myName, onSend, defaultOpen = fa
                 <button
                   key={emoji}
                   type="button"
-                  aria-label={`Enviar ${emoji}`}
+                  aria-label={t('room.sendEmoji', { emoji })}
                   onClick={() => send({ kind: 'emoji', emoji })}
                   className="flex min-h-[44px] items-center justify-center rounded-xl bg-white/10 text-2xl transition-transform active:scale-125 active:-rotate-6"
                 >
@@ -133,7 +135,7 @@ export default function RoomChat({ toast, myId, myName, onSend, defaultOpen = fa
               ))}
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label="Mensajes rápidos">
+            <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label={t('room.quickMessagesLabel')}>
               {QUICK_MESSAGES.map((text) => (
                 <button
                   key={text}
@@ -152,7 +154,7 @@ export default function RoomChat({ toast, myId, myName, onSend, defaultOpen = fa
       {/* Botón flotante para abrir/cerrar el chat. */}
       <button
         type="button"
-        aria-label={open ? 'Cerrar chat' : 'Abrir chat'}
+        aria-label={open ? t('room.closeChat') : t('room.openChat')}
         onClick={() => setOpen((value) => !value)}
         className="fixed bottom-[84px] left-3 z-50 flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full bg-amber-500 text-2xl shadow-xl ring-2 ring-amber-200/60 transition-transform active:scale-95"
       >

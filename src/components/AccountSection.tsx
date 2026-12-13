@@ -17,6 +17,8 @@ import {
   type LinkedAccount,
 } from '@/lib/account';
 import { getPlayerId } from '@/lib/identity';
+import { useT } from '../i18n';
+import { translateServerMessage } from '@/lib/functionsError';
 
 /*
  * Sección "Cuenta" del Perfil: entrar con Google / Facebook / código por
@@ -36,10 +38,10 @@ import { getPlayerId } from '@/lib/identity';
 
 const RETURN_KEY = 'cartas.accountReturn';
 
-function providerLabel(provider: AccountProvider): string {
+function providerLabel(provider: AccountProvider, t: ReturnType<typeof useT>): string {
   if (provider === 'google') return 'Google';
   if (provider === 'facebook') return 'Facebook';
-  return 'correo';
+  return t('options.accountEmailProvider');
 }
 
 interface ServerStatus {
@@ -50,6 +52,7 @@ interface ServerStatus {
 }
 
 export default function AccountSection() {
+  const t = useT();
   const [loading, setLoading] = useState(true);
   const [hasSession, setHasSession] = useState(false);
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
@@ -89,13 +92,13 @@ export default function AccountSection() {
     const result = await afterSignIn();
     if (result.step === 'link-available') {
       await linkCurrentIdentity();
-      setNotice('Tu progreso quedó guardado en tu cuenta.');
+      setNotice(t('options.accountProgressSaved'));
     } else if (result.step === 'already-linked') {
-      setNotice('Ya entraste con esa cuenta.');
+      setNotice(t('options.accountAlreadySignedIn'));
     }
     // 'needs-restore': la tarjeta de restaurar se muestra sola abajo.
     await refresh();
-  }, [refresh]);
+  }, [refresh, t]);
 
   useEffect(() => {
     void refresh();
@@ -117,12 +120,12 @@ export default function AccountSection() {
       try {
         await completeSignIn();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudo completar el inicio de sesión.');
+        setError(err instanceof Error ? translateServerMessage(err.message) : t('options.errorCompleteSignIn'));
       } finally {
         setBusy(null);
       }
     })();
-  }, [completeSignIn]);
+  }, [completeSignIn, t]);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
@@ -131,7 +134,7 @@ export default function AccountSection() {
     try {
       await fn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Algo falló. Inténtalo de nuevo.');
+      setError(err instanceof Error ? translateServerMessage(err.message) : t('options.accountSomethingFailed'));
     } finally {
       setBusy(null);
     }
@@ -153,7 +156,7 @@ export default function AccountSection() {
     run('otp-send', async () => {
       await sendEmailCode(email);
       setOtpSent(true);
-      setNotice(`Te enviamos un código a ${email.trim().toLowerCase()}. Revisa también el spam.`);
+      setNotice(t('options.accountCodeSent', { email: email.trim().toLowerCase() }));
     });
 
   const handleVerifyCode = () =>
@@ -168,15 +171,15 @@ export default function AccountSection() {
   const handleLink = () =>
     run('link', async () => {
       await linkCurrentIdentity();
-      setNotice('Tu progreso quedó guardado en tu cuenta.');
+      setNotice(t('options.accountProgressSaved'));
       await refresh();
     });
 
   const handleRestore = () =>
     run('restore', async () => {
       const ok = await restoreFromAccount();
-      if (!ok) throw new Error('No se pudo restaurar tu progreso. Inténtalo de nuevo.');
-      setNotice('Progreso restaurado en este teléfono.');
+      if (!ok) throw new Error(t('options.errorRestoreProgress'));
+      setNotice(t('options.accountProgressRestored'));
       setRestoreDismissed(false);
       await refresh();
     });
@@ -189,7 +192,7 @@ export default function AccountSection() {
       }
       setConfirmUnlink(false);
       await unlinkAccount();
-      setNotice('Cuenta desvinculada. Tu progreso sigue en este teléfono.');
+      setNotice(t('options.accountUnlinked'));
       await refresh();
     });
 
@@ -221,17 +224,18 @@ export default function AccountSection() {
     <div className="profile-account space-y-2 rounded-xl bg-black/25 px-3 py-3 ring-1 ring-amber-200/15">
       <p className="flex items-center gap-1.5 text-sm font-extrabold text-amber-300">
         <ShieldCheck className="h-4 w-4" aria-hidden />
-        Cuenta
+        {t('options.account')}
       </p>
 
-      {loading && <p className="text-xs text-amber-100/70">Cargando…</p>}
+      {loading && <p className="text-xs text-amber-100/70">{t('common.loading')}</p>}
 
       {!loading && displayLink && (
         <>
           <p className="text-xs leading-relaxed text-amber-100/70">
-            Tu progreso está guardado en tu cuenta de {providerLabel(displayLink.provider)}
-            {displayLink.email ? ` (${displayLink.email})` : ''}. Puedes recuperarlo en otro teléfono entrando con la
-            misma cuenta.
+            {t('options.accountSaved', {
+              provider: providerLabel(displayLink.provider, t),
+              email: displayLink.email ? ` (${displayLink.email})` : '',
+            })}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -241,7 +245,7 @@ export default function AccountSection() {
               className="btn-wood flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden />
-              Cerrar sesión
+              {t('options.accountSignOut')}
             </button>
             <button
               type="button"
@@ -250,7 +254,11 @@ export default function AccountSection() {
               className="btn-wood flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
             >
               <Unlink className="h-3.5 w-3.5" aria-hidden />
-              {confirmUnlink ? 'Toca de nuevo para desvincular' : busy === 'unlink' ? 'Desvinculando…' : 'Desvincular'}
+              {confirmUnlink
+                ? t('options.accountUnlinkConfirm')
+                : busy === 'unlink'
+                  ? t('options.accountUnlinking')
+                  : t('options.accountUnlink')}
             </button>
           </div>
         </>
@@ -259,8 +267,10 @@ export default function AccountSection() {
       {!loading && linkedToOther && (
         <>
           <p className="text-xs leading-relaxed text-amber-100/70">
-            Esta cuenta de {providerLabel(server?.provider ?? 'google')}
-            {server?.email ? ` (${server.email})` : ''} ya tiene progreso guardado en otro teléfono.
+            {t('options.accountOtherPhone', {
+              provider: providerLabel(server?.provider ?? 'google', t),
+              email: server?.email ? ` (${server.email})` : '',
+            })}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -270,7 +280,7 @@ export default function AccountSection() {
               className="btn-wood flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
             >
               <Smartphone className="h-3.5 w-3.5" aria-hidden />
-              {busy === 'restore' ? 'Restaurando…' : 'Restaurar mi progreso en este teléfono'}
+              {busy === 'restore' ? t('options.accountRestoring') : t('options.accountRestoreProgress')}
             </button>
             <button
               type="button"
@@ -281,21 +291,19 @@ export default function AccountSection() {
               disabled={busy !== null}
               className="btn-wood flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
             >
-              Ahora no
+              {t('options.accountNotNow')}
             </button>
           </div>
-          <p className="text-xs leading-relaxed text-amber-100/70">
-            Al restaurar, el otro teléfono deja de tener la clave actual; se actualiza solo al abrir el juego con su
-            sesión.
-          </p>
+          <p className="text-xs leading-relaxed text-amber-100/70">{t('options.accountRestoreHint')}</p>
         </>
       )}
 
       {!loading && !displayLink && !linkedToOther && hasSession && (
         <>
           <p className="text-xs leading-relaxed text-amber-100/70">
-            Entraste{sessionEmail ? ` como ${sessionEmail}` : ''}, pero tu progreso todavía no está guardado en esta
-            cuenta.
+            {sessionEmail
+              ? t('options.accountSignedInAsNotSaved', { email: sessionEmail })
+              : t('options.accountSignedInNotSaved')}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -305,7 +313,7 @@ export default function AccountSection() {
               className="btn-wood flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
             >
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-              {busy === 'link' ? 'Vinculando…' : 'Vincular mi progreso a esta cuenta'}
+              {busy === 'link' ? t('options.accountLinking') : t('options.accountLinkProgress')}
             </button>
             <button
               type="button"
@@ -314,7 +322,7 @@ export default function AccountSection() {
               className="btn-wood flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden />
-              Cerrar sesión
+              {t('options.accountSignOut')}
             </button>
           </div>
         </>
@@ -323,9 +331,7 @@ export default function AccountSection() {
       {!loading && !displayLink && !linkedToOther && !hasSession && (
         <>
           <p className="text-xs leading-relaxed text-amber-100/70">
-            {localOnly
-              ? 'Juegas sin cuenta: tu progreso vive solo en este teléfono (también puedes recuperarlo con el código de respaldo). Entra cuando quieras para guardarlo en una cuenta.'
-              : 'Tu progreso quedará guardado en tu cuenta y podrás recuperarlo en otro teléfono. Sin cuenta, el juego funciona igual: tu progreso vive en este teléfono.'}
+            {localOnly ? t('options.accountLocalOnlyHint') : t('options.accountNoAccountHint')}
           </p>
           <div className="flex flex-col gap-2">
             <button
@@ -335,7 +341,9 @@ export default function AccountSection() {
               className="btn-wood flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
             >
               <Chrome className="h-4 w-4" aria-hidden />
-              {busy === 'google' ? 'Abriendo Google…' : 'Entrar con Google'}
+              {busy === 'google'
+                ? t('options.accountOpeningProvider', { provider: 'Google' })
+                : t('options.accountSignInProvider', { provider: 'Google' })}
             </button>
             <button
               type="button"
@@ -344,7 +352,9 @@ export default function AccountSection() {
               className="btn-wood flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
             >
               <Facebook className="h-4 w-4" aria-hidden />
-              {busy === 'facebook' ? 'Abriendo Facebook…' : 'Entrar con Facebook'}
+              {busy === 'facebook'
+                ? t('options.accountOpeningProvider', { provider: 'Facebook' })
+                : t('options.accountSignInProvider', { provider: 'Facebook' })}
             </button>
             {!showOtp ? (
               <button
@@ -354,14 +364,14 @@ export default function AccountSection() {
                 className="btn-wood flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
               >
                 <Mail className="h-4 w-4" aria-hidden />
-                Entrar con código por correo
+                {t('options.accountEnterEmailCode')}
               </button>
             ) : (
               <div className="space-y-2 rounded-lg bg-black/25 p-2 ring-1 ring-amber-200/15">
                 {!otpSent ? (
                   <>
                     <label className="block text-xs font-bold text-amber-100/70" htmlFor="account-email">
-                      Tu correo
+                      {t('options.accountEmail')}
                     </label>
                     <input
                       id="account-email"
@@ -370,7 +380,7 @@ export default function AccountSection() {
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="tu@correo.com"
+                      placeholder={t('options.accountEmailPlaceholder')}
                       disabled={busy !== null}
                       className="w-full rounded-lg bg-black/40 px-3 py-2 text-sm font-bold text-amber-50 ring-1 ring-amber-200/25 placeholder:text-amber-100/40"
                     />
@@ -380,13 +390,13 @@ export default function AccountSection() {
                       disabled={busy !== null || !email.trim()}
                       className="btn-wood flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
                     >
-                      {busy === 'otp-send' ? 'Enviando…' : 'Enviar código'}
+                      {busy === 'otp-send' ? t('options.accountSending') : t('options.accountSendCode')}
                     </button>
                   </>
                 ) : (
                   <>
                     <label className="block text-xs font-bold text-amber-100/70" htmlFor="account-code">
-                      Código de 6 dígitos enviado a {email.trim().toLowerCase()}
+                      {t('options.accountCodeLabel', { email: email.trim().toLowerCase() })}
                     </label>
                     <input
                       id="account-code"
@@ -406,7 +416,7 @@ export default function AccountSection() {
                       disabled={busy !== null || code.length !== 6}
                       className="btn-wood flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-60"
                     >
-                      {busy === 'otp-verify' ? 'Verificando…' : 'Verificar código'}
+                      {busy === 'otp-verify' ? t('options.accountVerifying') : t('options.accountVerifyCode')}
                     </button>
                     <button
                       type="button"
@@ -417,7 +427,7 @@ export default function AccountSection() {
                       disabled={busy !== null}
                       className="w-full text-center text-xs font-bold text-amber-100/70 underline"
                     >
-                      Cambiar correo o reenviar
+                      {t('options.accountChangeEmailOrResend')}
                     </button>
                   </>
                 )}
@@ -431,14 +441,16 @@ export default function AccountSection() {
                 className="flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold text-amber-100/70 transition-transform active:scale-95 disabled:opacity-60"
               >
                 <UserRound className="h-3.5 w-3.5" aria-hidden />
-                Seguir sin cuenta
+                {t('options.accountContinueWithout')}
               </button>
             )}
           </div>
         </>
       )}
 
-      {busy === 'return' && <p className="text-xs font-bold text-amber-100/70">Completando el inicio de sesión…</p>}
+      {busy === 'return' && (
+        <p className="text-xs font-bold text-amber-100/70">{t('options.accountCompletingSignIn')}</p>
+      )}
       {error && <p className="text-xs font-bold text-red-300">{error}</p>}
       {notice && <p className="text-xs font-bold text-emerald-300">{notice}</p>}
     </div>

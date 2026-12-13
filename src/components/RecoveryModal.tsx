@@ -11,6 +11,7 @@ import {
   type CloudCopy,
 } from '@/lib/progress';
 import { decodeRecoveryCode } from '@/lib/recoveryCode';
+import { localeFor, useT } from '../i18n';
 
 interface RecoveryModalProps {
   onClose: () => void;
@@ -41,9 +42,9 @@ function isLocalEmpty(): boolean {
   );
 }
 
-function formatCloudDate(timestamp: number | null): string {
-  if (!timestamp) return 'sin fecha';
-  return new Date(timestamp).toLocaleDateString('es-DO', {
+function formatCloudDate(timestamp: number | null, t: ReturnType<typeof useT>): string {
+  if (!timestamp) return t('options.recoveryNoDate');
+  return new Date(timestamp).toLocaleDateString(localeFor(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -53,6 +54,7 @@ function formatCloudDate(timestamp: number | null): string {
 }
 
 export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProps) {
+  const t = useT();
   const [step, setStep] = useState<Step>('code');
   const [code, setCode] = useState('');
   const [message, setMessage] = useState('');
@@ -86,12 +88,12 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
   async function recoverWithCode(): Promise<void> {
     const decoded = decodeRecoveryCode(code);
     if (!decoded) {
-      setMessage('Ese código no parece válido. Revisa que esté completo y prueba de nuevo.');
+      setMessage(t('options.recoveryCodeInvalid'));
       setStep('error');
       return;
     }
     if (!restoreIdentity(decoded.playerId, decoded.key)) {
-      setMessage('Ese código no parece válido. Revisa que esté completo y prueba de nuevo.');
+      setMessage(t('options.recoveryCodeInvalid'));
       setStep('error');
       return;
     }
@@ -99,9 +101,7 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
     try {
       const copy = await downloadProgress();
       if (!copy.snapshot) {
-        setMessage(
-          'Identidad restaurada. Aún no había progreso guardado para este código, pero desde ahora tu progreso se respaldará con él.',
-        );
+        setMessage(t('options.recoveryIdentityRestored'));
         onRestored();
         setStep('done');
         return;
@@ -109,7 +109,10 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
       if (isLocalEmpty()) {
         applySnapshot(copy.snapshot, copy.profile, copy.updatedAt);
         setMessage(
-          `Progreso restaurado: ${copy.snapshot.economy.coins} monedas, nivel ${levelFromXp(copy.snapshot.economy.xp).level} y tus cosméticos.`,
+          t('options.recoveryProgressRestored', {
+            coins: copy.snapshot.economy.coins,
+            level: levelFromXp(copy.snapshot.economy.xp).level,
+          }),
         );
         onRestored();
         setStep('done');
@@ -120,9 +123,9 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
     } catch (error) {
       const text = error instanceof Error ? error.message : '';
       setMessage(
-        text.includes('perfil')
-          ? 'Ese código no tiene progreso guardado en la nube.'
-          : 'Sin conexión. Revisa tu internet e inténtalo de nuevo.',
+        text.includes('perfil') || text.includes('profile')
+          ? t('options.recoveryCodeNoProgress')
+          : t('options.recoveryNoConnection'),
       );
       setStep('error');
     }
@@ -132,7 +135,10 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
     if (!cloud?.snapshot) return;
     applySnapshot(cloud.snapshot, cloud.profile, cloud.updatedAt);
     setMessage(
-      `Progreso restaurado: ${cloud.snapshot.economy.coins} monedas, nivel ${levelFromXp(cloud.snapshot.economy.xp).level} y tus cosméticos.`,
+      t('options.recoveryProgressRestored', {
+        coins: cloud.snapshot.economy.coins,
+        level: levelFromXp(cloud.snapshot.economy.xp).level,
+      }),
     );
     onRestored();
     setStep('done');
@@ -142,7 +148,7 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
     setStep('checking');
     const result = await uploadProgress(true);
     if (result === 'saved') {
-      setMessage('Te quedaste con el progreso de este teléfono y ya quedó respaldado en la nube.');
+      setMessage(t('options.recoveryKeptLocal'));
       setStep('done');
       return;
     }
@@ -158,7 +164,7 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
         // Si la nube ya no responde, se cae al error genérico.
       }
     }
-    setMessage('Sin conexión. Revisa tu internet e inténtalo de nuevo.');
+    setMessage(t('options.recoveryNoConnection'));
     setStep('error');
   }
 
@@ -168,13 +174,13 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
     <div
       className="fixed inset-0 z-50 flex overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
-      aria-label="Recuperar mi progreso"
+      aria-label={t('options.recoverProgress')}
     >
       <div className="wood-panel relative m-auto w-full max-w-sm space-y-4 p-5">
         <button
           type="button"
           onClick={onClose}
-          aria-label="Cerrar"
+          aria-label={t('common.close')}
           className="wood-chip absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-lg transition-transform active:scale-95"
         >
           <X className="h-4 w-4" />
@@ -182,15 +188,12 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
 
         <p className="flex items-center gap-2 pr-8 text-lg font-extrabold text-amber-50">
           <CloudDownload className="h-5 w-5 shrink-0 text-amber-300" aria-hidden />
-          Recuperar mi progreso
+          {t('options.recoverProgress')}
         </p>
 
         {step === 'code' && (
           <>
-            <p className="text-sm leading-relaxed text-amber-100/80">
-              Escribe el código de respaldo de tu otro teléfono (lo ves en Opciones → Progreso en la nube). Tu
-              progreso se descarga y se queda en este teléfono.
-            </p>
+            <p className="text-sm leading-relaxed text-amber-100/80">{t('options.recoveryIntro')}</p>
             <textarea
               value={code}
               onChange={(event) => setCode(event.target.value)}
@@ -198,7 +201,7 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
               spellCheck={false}
               autoCapitalize="characters"
               placeholder="AAAAAA-BBBBBB-CCCCCC-…"
-              aria-label="Código de respaldo"
+              aria-label={t('options.backupCode')}
               className="w-full resize-none rounded-lg bg-black/40 px-3 py-2 font-mono text-[13px] leading-relaxed tracking-wide text-amber-50 ring-1 ring-amber-200/15 placeholder:text-amber-100/40"
             />
             <button
@@ -208,26 +211,32 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
               className="btn-gold flex min-h-[40px] w-full touch-manipulation items-center justify-center gap-2 rounded-lg px-3 text-sm font-extrabold transition-transform active:scale-[0.98] disabled:opacity-50"
             >
               <KeyRound className="h-4 w-4 shrink-0" aria-hidden />
-              Recuperar
+              {t('options.recoverySubmit')}
             </button>
           </>
         )}
 
         {step === 'checking' && (
-          <p className="text-sm leading-relaxed text-amber-100/80">Buscando tu progreso en la nube…</p>
+          <p className="text-sm leading-relaxed text-amber-100/80">{t('options.recoveryChecking')}</p>
         )}
 
         {step === 'conflict' && cloud?.snapshot && (
           <>
             <p className="text-sm leading-relaxed text-amber-100/80">
-              La nube tiene una copia del <strong className="text-amber-50">{formatCloudDate(cloud.updatedAt)}</strong>{' '}
-              con <strong className="text-amber-50">{cloud.snapshot.economy.coins} monedas</strong>
+              {t('options.recoveryConflictCopy')}{' '}
+              <strong className="text-amber-50">{formatCloudDate(cloud.updatedAt, t)}</strong>{' '}
+              {t('options.recoveryConflictWith')}{' '}
+              <strong className="text-amber-50">
+                {cloud.snapshot.economy.coins} {t('common.coins')}
+              </strong>
               {cloudLevel !== null && (
                 <>
-                  {' '}y nivel <strong className="text-amber-50">{cloudLevel}</strong>
+                  {' '}
+                  {t('options.recoveryConflictLevel')}{' '}
+                  <strong className="text-amber-50">{cloudLevel}</strong>
                 </>
               )}
-              , y este teléfono tiene otro progreso. ¿Cuál te quedas?
+              {t('options.recoveryConflictQuestion')}
             </p>
             <button
               type="button"
@@ -235,14 +244,14 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
               className="btn-gold flex min-h-[40px] w-full touch-manipulation items-center justify-center gap-2 rounded-lg px-3 text-sm font-extrabold transition-transform active:scale-[0.98]"
             >
               <CloudDownload className="h-4 w-4 shrink-0" aria-hidden />
-              Restaurar la copia de la nube
+              {t('options.recoveryRestoreCloud')}
             </button>
             <button
               type="button"
               onClick={keepLocalCopy}
               className="btn-wood flex min-h-[40px] w-full touch-manipulation items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold transition-transform active:scale-[0.98]"
             >
-              Quedarme con la de este teléfono
+              {t('options.recoveryKeepLocal')}
             </button>
           </>
         )}
@@ -258,7 +267,7 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
               onClick={onClose}
               className="btn-gold flex min-h-[40px] w-full touch-manipulation items-center justify-center rounded-lg px-3 text-sm font-extrabold transition-transform active:scale-[0.98]"
             >
-              Entendido
+              {t('options.recoveryUnderstood')}
             </button>
           </>
         )}
@@ -271,7 +280,7 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
               onClick={() => setStep('code')}
               className="btn-wood flex min-h-[40px] w-full touch-manipulation items-center justify-center rounded-lg px-3 text-sm font-bold transition-transform active:scale-[0.98]"
             >
-              Volver a intentarlo
+              {t('options.recoveryTryAgain')}
             </button>
           </>
         )}

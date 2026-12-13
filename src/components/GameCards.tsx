@@ -2,6 +2,7 @@ import { Users } from 'lucide-react';
 import { GAMES } from '@/games';
 import type { GameId } from '@/games/shared';
 import { publicAsset } from '@/lib/publicAsset';
+import { useT, type TranslationKey } from '../i18n';
 
 interface GameCardsProps {
   games: GameId[];
@@ -16,15 +17,31 @@ const MODE_ART: Record<GameId, string> = {
   robaito: publicAsset('images/modos/robaito.webp'),
 };
 
+// La descripción y el nº de jugadores vienen de la lógica compartida (games/index.ts, en español):
+// se mapean aquí por modo para mostrarlos en el idioma elegido sin tocar esa lógica.
+const TAGLINE_KEY: Record<GameId, TranslationKey> = {
+  casino: 'casino.taglineCasino',
+  tresydos: 'casino.taglineTresYDos',
+  cagao: 'casino.taglineCagao',
+  robaito: 'casino.taglineRobaito',
+};
+const PLAYER_COUNT_KEY: Record<GameId, TranslationKey> = {
+  casino: 'casino.playersCasino',
+  tresydos: 'casino.players2to4',
+  cagao: 'casino.players2to6',
+  robaito: 'casino.players2to4',
+};
+
 /**
  * Los modos de juego como tarjetas de madera lado a lado, todas visibles a la vez (sin scroll).
  * Se elige tocando o con el ratón; la tarjeta elegida se enciende en dorado.
  */
 export default function GameCards({ games, selected, onSelect }: GameCardsProps) {
+  const t = useT();
   return (
     <div
       role="listbox"
-      aria-label="Juegos"
+      aria-label={t('casino.gamesLabel')}
       aria-orientation="horizontal"
       className="grid min-h-0 w-full flex-1 auto-rows-fr grid-cols-2 items-stretch justify-center gap-[clamp(8px,2dvw,22px)] min-[640px]:flex min-[640px]:flex-row [@media(min-width:640px)_and_(min-height:600px)]:items-center"
     >
@@ -69,11 +86,11 @@ export default function GameCards({ games, selected, onSelect }: GameCardsProps)
                 sin reserva su tarjeta quedaba con el arte 17 px más alto y
                 el nombre ~20 px más bajo que las demás. */}
             <span className="relative min-h-[2.75em] line-clamp-2 text-[12px] leading-snug text-amber-100/85 min-[1100px]:text-[13px] [@media(max-height:340px)]:hidden">
-              {info.tagline}
+              {t(TAGLINE_KEY[id])}
             </span>
             <span className="relative inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-bold text-amber-300">
               <Users className="h-3 w-3 shrink-0" aria-hidden />
-              {info.playerCountLabel}
+              {t(PLAYER_COUNT_KEY[id])}
             </span>
           </button>
         );

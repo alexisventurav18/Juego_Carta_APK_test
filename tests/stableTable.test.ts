@@ -13,6 +13,9 @@ const tresydos = readFileSync('src/components/TresYDosTable.tsx', 'utf8');
 const robaito = readFileSync('src/components/robaito/RobaitoTable.tsx', 'utf8');
 const tableBuild = readFileSync('src/components/TableBuild.tsx', 'utf8');
 const pilePad = readFileSync('src/components/robaito/PilePad.tsx', 'utf8');
+// El texto «Salvó» vive ahora en el diccionario i18n: se comprueba que la
+// placa usa la clave y que el español sigue siendo el de siempre.
+const cagaoStrings = readFileSync('src/i18n/strings/cagao.ts', 'utf8');
 
 describe('píldora de turno fija en la barra superior', () => {
   it('la píldora tiene ancho fijo y el texto se recorta', () => {
@@ -36,7 +39,8 @@ describe('placas de jugador de tamaño fijo', () => {
 
   it('la sub-línea siempre ocupa su fila, sin partirse', () => {
     assert.ok(!plaque.includes('{hasSubLine && ('), 'la sub-línea ya no aparece y desaparece');
-    assert.ok(plaque.includes('invisible">Salvó'), 'sin contenido, un hueco invisible reserva la altura');
+    assert.ok(plaque.includes("invisible\">{t('cagao.safe')}"), 'sin contenido, un hueco invisible reserva la altura');
+    assert.ok(cagaoStrings.includes("'cagao.safe': 'Salvó'"), 'el hueco sigue midiendo lo que mide «Salvó» en español');
     assert.ok(!plaque.includes('flex-wrap'), 'la sub-línea ya no se parte en dos líneas');
     assert.ok(plaque.includes('max-w-[9ch] truncate'), 'la etiqueta se recorta a 9 caracteres');
   });

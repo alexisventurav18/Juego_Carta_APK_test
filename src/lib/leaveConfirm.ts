@@ -5,7 +5,11 @@
  *
  * Regla: TODA salida de una sala pasa por este diálogo. Cancelar no hace
  * nada: ni sale, ni dispara anuncios, ni toca el servidor.
+ *
+ * Los textos salen del diccionario i18n al pedirlos (idioma actual); en
+ * español son exactamente los de siempre.
  */
+import { t } from '../i18n';
 export type LeaveConfirmKind = 'waiting' | 'online' | 'offline';
 
 export interface LeaveConfirmContent {
@@ -17,33 +21,33 @@ export interface LeaveConfirmContent {
 export function leaveConfirmContent(kind: LeaveConfirmKind, finished: boolean): LeaveConfirmContent {
   if (kind === 'waiting') {
     return {
-      title: '¿Salir de la sala?',
-      message: 'Se liberará tu asiento y saldrás de la sala.',
-      confirmLabel: 'Salir',
+      title: t('room.leaveRoomTitle'),
+      message: t('room.leaveWaitingMessage'),
+      confirmLabel: t('common.exit'),
     };
   }
   if (kind === 'online') {
     return finished
       ? {
-          title: '¿Salir de la sala?',
-          message: 'Saldrás de la sala y volverás al menú.',
-          confirmLabel: 'Salir',
+          title: t('room.leaveRoomTitle'),
+          message: t('room.leaveFinishedOnlineMessage'),
+          confirmLabel: t('common.exit'),
         }
       : {
-          title: '¿Salir de la partida?',
-          message: 'Un bot tomará tu lugar y la partida seguirá sin ti. No podrás volver a esta partida.',
-          confirmLabel: 'Salir de la partida',
+          title: t('room.leaveMatchTitle'),
+          message: t('room.leaveOnlineMessage'),
+          confirmLabel: t('room.leaveMatchButton'),
         };
   }
   return finished
     ? {
-        title: '¿Salir de la partida?',
-        message: 'Saldrás de la partida y volverás al menú.',
-        confirmLabel: 'Salir',
+        title: t('room.leaveMatchTitle'),
+        message: t('room.leaveFinishedOfflineMessage'),
+        confirmLabel: t('common.exit'),
       }
     : {
-        title: '¿Salir de la partida?',
-        message: 'Saldrás de la partida. Tu progreso en esta partida se perderá.',
-        confirmLabel: 'Salir',
+        title: t('room.leaveMatchTitle'),
+        message: t('room.leaveOfflineMessage'),
+        confirmLabel: t('common.exit'),
       };
 }

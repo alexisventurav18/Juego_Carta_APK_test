@@ -7,6 +7,10 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf-8');
 
+// Tras la i18n, el texto español vive en el diccionario y el componente usa
+// la clave: se afirman ambas cosas (clave en el fuente + texto exacto).
+const common = read('src/i18n/strings/common.ts');
+
 /**
  * Crash de Amigos (2026-11-22): tras una partida online, abrir Amigos
  * dejaba la app en blanco. Causa: la Edge Function devuelve las acciones
@@ -124,7 +128,8 @@ describe('crash de Amigos: el modal no vuelve a romperse', () => {
 
   it('el error al cargar Amigos tiene botón Reintentar', () => {
     const modal = read('src/components/FriendsModal.tsx');
-    assert.ok(modal.includes('Reintentar'), 'FriendsModal: el error tiene botón Reintentar');
+    assert.ok(modal.includes("t('common.retry')"), 'FriendsModal: el error tiene botón Reintentar (clave common.retry)');
+    assert.ok(common.includes("'common.retry': 'Reintentar'"), 'diccionario common: "Reintentar" sigue en español (common.retry)');
     assert.ok(modal.includes('onClick={load}'), 'FriendsModal: Reintentar vuelve a cargar la lista');
   });
 

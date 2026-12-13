@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { useT } from '../i18n';
 
 /**
  * Seguro contra pantallas en blanco: si un componente rompe al dibujarse
@@ -39,29 +40,28 @@ export function ErrorFallback({
   showRetry?: boolean;
   compact?: boolean;
 }) {
+  const t = useT();
   if (compact) {
     return (
       <div
         role="alert"
         className="fixed bottom-[calc(var(--frame,8px)+4px)] left-1/2 z-50 flex max-w-[90%] -translate-x-1/2 flex-col items-center gap-2 rounded-xl bg-rose-700/95 px-4 py-3 text-center ring-1 ring-rose-300/60"
       >
-        <p className="text-[13px] font-bold text-rose-50">Esa ventana tuvo un problema y se cerró.</p>
+        <p className="text-[13px] font-bold text-rose-50">{t('menu.errorWindowClosed')}</p>
         <button
           type="button"
           onClick={onReset}
           className="btn-gold flex min-h-[36px] touch-manipulation items-center rounded-lg px-4 text-[13px] font-extrabold transition-transform active:scale-95"
         >
-          Entendido
+          {t('menu.understood')}
         </button>
       </div>
     );
   }
   return (
     <div className="wood-stage safe-screen flex flex-col items-center justify-center gap-4 px-4 text-center">
-      <p className="text-xl font-extrabold text-amber-50">Algo salió mal</p>
-      <p className="max-w-md text-sm leading-relaxed text-amber-100/80">
-        La pantalla tuvo un problema y no se pudo mostrar. Inténtalo de nuevo o vuelve al menú.
-      </p>
+      <p className="text-xl font-extrabold text-amber-50">{t('menu.errorTitle')}</p>
+      <p className="max-w-md text-sm leading-relaxed text-amber-100/80">{t('menu.errorBody')}</p>
       <div className="flex flex-wrap items-center justify-center gap-3">
         {showRetry && (
           <button
@@ -69,7 +69,7 @@ export function ErrorFallback({
             onClick={onRetry}
             className="btn-wood flex min-h-[44px] touch-manipulation items-center rounded-lg px-5 py-2.5 text-sm font-bold transition-transform active:scale-95"
           >
-            Reintentar
+            {t('common.retry')}
           </button>
         )}
         <button
@@ -77,7 +77,7 @@ export function ErrorFallback({
           onClick={onReset}
           className="btn-gold flex min-h-[44px] touch-manipulation items-center rounded-lg px-5 py-2.5 text-sm font-extrabold transition-transform active:scale-95"
         >
-          Volver al menú
+          {t('menu.backToMenu')}
         </button>
       </div>
     </div>

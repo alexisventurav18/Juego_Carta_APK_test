@@ -4,6 +4,7 @@ import { getAccountPhotoUrl, getPlayerId, restoreIdentity, storeAccountPhotoUrl 
 import { applySnapshot, downloadProgress } from './progress';
 import { callRawDirect } from './rooms';
 import { supabase } from './supabase';
+import { t } from '../i18n';
 
 /*
  * Cuentas reales, lado del teléfono.
@@ -204,7 +205,7 @@ export async function fetchAccountStatus(): Promise<AccountStatusPayload | null>
   const token = await getAccessToken();
   if (!token) return null;
   const data = await callRawDirect<AccountStatusPayload>({ action: 'account_status', accessToken: token });
-  if (data.kind !== 'account_status') throw new Error('Respuesta inesperada del servidor.');
+  if (data.kind !== 'account_status') throw new Error(t('options.unexpectedServerResponse'));
   return data;
 }
 
@@ -252,14 +253,14 @@ export async function signInWithProvider(provider: OAuthProvider): Promise<'redi
       provider,
       options: { redirectTo: window.location.origin },
     });
-    if (error) throw new Error('No se pudo abrir el inicio de sesión. Inténtalo de nuevo.');
+    if (error) throw new Error(t('options.errorOpenSignIn'));
     return 'redirected';
   }
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
     options: { redirectTo: NATIVE_REDIRECT_URI, skipBrowserRedirect: true },
   });
-  if (error || !data.url) throw new Error('No se pudo abrir el inicio de sesión. Inténtalo de nuevo.');
+  if (error || !data.url) throw new Error(t('options.errorOpenSignIn'));
   await signInNative(data.url);
   return 'signed-in';
 }
@@ -281,7 +282,7 @@ async function signInNative(url: string): Promise<void> {
   // El listener se registra ANTES de abrir el navegador, para no perder el retorno.
   const handle = await App.addListener('appUrlOpen', ({ url: callbackUrl }) => {
     if (extractAuthError(callbackUrl)) {
-      rejectCode(new Error('No se pudo entrar con esa cuenta.'));
+      rejectCode(new Error(t('options.errorSignInAccount')));
       return;
     }
     const code = extractAuthCode(callbackUrl);
@@ -292,12 +293,12 @@ async function signInNative(url: string): Promise<void> {
     const code = await Promise.race([
       codePromise,
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('El inicio de sesión tardó demasiado. Inténtalo de nuevo.')), NATIVE_AUTH_TIMEOUT_MS),
+        setTimeout(() => reject(new Error(t('options.errorSignInTimeout'))), NATIVE_AUTH_TIMEOUT_MS),
       ),
     ]);
     await Browser.close().catch(() => undefined);
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) throw new Error('No se pudo completar el inicio de sesión. Inténtalo de nuevo.');
+    if (error) throw new Error(t('options.errorCompleteSignInRetry'));
   } finally {
     await handle.remove().catch(() => undefined);
   }
@@ -306,18 +307,18 @@ async function signInNative(url: string): Promise<void> {
 /** Envía el código de 6 dígitos al correo (sin contraseña; crea la cuenta si no existe). */
 export async function sendEmailCode(email: string): Promise<void> {
   const clean = email.trim().toLowerCase();
-  if (!isValidEmail(clean)) throw new Error('Escribe un correo válido.');
+  if (!isValidEmail(clean)) throw new Error(t('options.errorInvalidEmail'));
   const { error } = await supabase.auth.signInWithOtp({ email: clean });
-  if (error) throw new Error('No se pudo enviar el código. Revisa el correo e inténtalo de nuevo.');
+  if (error) throw new Error(t('options.errorSendCode'));
 }
 
 /** Verifica el código de 6 dígitos y deja la sesión lista. */
 export async function verifyEmailCode(email: string, code: string): Promise<void> {
   const clean = email.trim().toLowerCase();
   const token = code.trim();
-  if (!/^\d{6}$/.test(token)) throw new Error('El código tiene 6 dígitos.');
+  if (!/^\d{6}$/.test(token)) throw new Error(t('options.errorCodeSixDigits'));
   const { error } = await supabase.auth.verifyOtp({ email: clean, token, type: 'email' });
-  if (error) throw new Error('Código incorrecto o vencido. Pide uno nuevo.');
+  if (error) throw new Error(t('options.errorCodeIncorrect'));
 }
 
 /**
@@ -326,9 +327,9 @@ export async function verifyEmailCode(email: string, code: string): Promise<void
  */
 export async function linkCurrentIdentity(): Promise<LinkedAccount> {
   const token = await getAccessToken();
-  if (!token) throw new Error('Primero entra con tu cuenta.');
+  if (!token) throw new Error(t('options.errorEnterAccountFirst'));
   const data = await callRawDirect<AccountLinkedPayload>({ action: 'link_account', accessToken: token });
-  if (data.kind !== 'account_linked') throw new Error('Respuesta inesperada del servidor.');
+  if (data.kind !== 'account_linked') throw new Error(t('options.unexpectedServerResponse'));
   const link: LinkedAccount = { provider: data.provider, email: data.email, linkedAt: Date.now() };
   writeLinkState(link);
   clearLocalOnlyChoice();
@@ -369,7 +370,7 @@ export async function restoreFromAccount(): Promise<boolean> {
 /** Quita el vínculo entre la cuenta y este jugador (la identidad local sigue intacta). */
 export async function unlinkAccount(): Promise<void> {
   const token = await getAccessToken();
-  if (!token) throw new Error('No hay sesión activa.');
+  if (!token) throw new Error(t('options.errorNoActiveSession'));
   await callRawDirect({ action: 'unlink_account', accessToken: token });
   clearLinkState();
   storeAccountPhotoUrl(null);

@@ -44,12 +44,13 @@ import {
   type MissionProgress,
 } from '@/lib/missions';
 import { useGameSounds } from '@/hooks/useGameSounds';
+import { useT, type TranslationKey } from '../i18n';
 
 export type ProgressTab = 'missions' | 'achievements';
 
-const MISSION_SECTIONS: { period: MissionPeriod; title: string; hint: string }[] = [
-  { period: 'daily', title: 'Diarias', hint: 'Se renuevan cada día' },
-  { period: 'weekly', title: 'Semanales', hint: 'Se renuevan cada lunes' },
+const MISSION_SECTIONS: { period: MissionPeriod; titleKey: TranslationKey; hintKey: TranslationKey }[] = [
+  { period: 'daily', titleKey: 'profile.missionsDaily', hintKey: 'profile.missionsDailyHint' },
+  { period: 'weekly', titleKey: 'profile.missionsWeekly', hintKey: 'profile.missionsWeeklyHint' },
 ];
 
 const ACHIEVEMENT_ICONS: Record<AchievementIcon, LucideIcon> = {
@@ -68,6 +69,7 @@ const ACHIEVEMENT_ICONS: Record<AchievementIcon, LucideIcon> = {
 };
 
 function MissionRow({ progress, period }: { progress: MissionProgress; period: MissionPeriod }) {
+  const t = useT();
   const def = missionDef(progress.id);
   const { playSound } = useGameSounds();
   const [claimedToast, setClaimedToast] = useState<number | null>(null);
@@ -89,8 +91,8 @@ function MissionRow({ progress, period }: { progress: MissionProgress; period: M
     <li className="rounded-xl bg-black/25 p-3 ring-1 ring-amber-100/10">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-extrabold text-amber-50">{def.title}</p>
-          <p className="mt-0.5 text-xs leading-snug text-amber-100/70">{def.description}</p>
+          <p className="text-sm font-extrabold text-amber-50">{t(def.titleKey)}</p>
+          <p className="mt-0.5 text-xs leading-snug text-amber-100/70">{t(def.descriptionKey)}</p>
         </div>
         <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-1 text-xs font-extrabold text-amber-300 ring-1 ring-amber-300/60">
           <Coins className="h-3.5 w-3.5" aria-hidden />
@@ -104,7 +106,7 @@ function MissionRow({ progress, period }: { progress: MissionProgress; period: M
           aria-valuenow={shown}
           aria-valuemin={0}
           aria-valuemax={def.target}
-          aria-label={`${def.title}: ${shown} de ${def.target}`}
+          aria-label={t('profile.progressOf', { title: t(def.titleKey), current: shown, target: def.target })}
         >
           <div
             className={`h-full rounded-full transition-all ${done ? 'bg-amber-300' : 'bg-emerald-400'}`}
@@ -117,7 +119,7 @@ function MissionRow({ progress, period }: { progress: MissionProgress; period: M
         {progress.claimed ? (
           <span className="flex shrink-0 items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-300/50">
             <Check className="h-3.5 w-3.5" aria-hidden />
-            Reclamada
+            {t('profile.missionClaimed')}
           </span>
         ) : (
           <button
@@ -130,13 +132,13 @@ function MissionRow({ progress, period }: { progress: MissionProgress; period: M
                 : 'cursor-not-allowed bg-black/30 text-amber-100/40 ring-1 ring-amber-100/10'
             }`}
           >
-            Reclamar
+            {t('profile.claim')}
           </button>
         )}
       </div>
       {claimedToast !== null && (
         <p className="mt-2 text-xs font-extrabold text-amber-300" role="status">
-          ¡+{claimedToast} monedas!
+          {t('profile.coinsToast', { coins: claimedToast })}
         </p>
       )}
     </li>
@@ -144,6 +146,7 @@ function MissionRow({ progress, period }: { progress: MissionProgress; period: M
 }
 
 function MissionsTab() {
+  const t = useT();
   const economy = useEconomy();
   const { playSound } = useGameSounds();
   const [claimedAll, setClaimedAll] = useState<{ granted: number; count: number } | null>(null);
@@ -165,7 +168,7 @@ function MissionsTab() {
           pestaña y en el botón): en horizontal corto se oculta para que la
           lista gane alto. */}
       <p className="mb-2 shrink-0 text-xs leading-snug text-amber-100/70 [@media(max-height:500px)]:hidden">
-        Completa misiones jugando y reclama monedas para la Tienda.
+        {t('profile.missionsIntro')}
       </p>
       <button
         type="button"
@@ -174,22 +177,22 @@ function MissionsTab() {
         className="btn-gold mb-2 flex min-h-[34px] w-full shrink-0 touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-extrabold transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:500px)]:mb-1 [@media(max-height:500px)]:min-h-[30px]"
       >
         <Gift className="h-4 w-4 shrink-0" aria-hidden />
-        {pending.count === 0 ? 'Reclamar todo' : `Reclamar todo · +${pending.coins} monedas`}
+        {pending.count === 0 ? t('profile.claimAll') : t('profile.claimAllCoins', { coins: pending.coins })}
       </button>
       {claimedAll !== null && (
         <p className="mb-3 shrink-0 rounded-xl bg-amber-400/15 px-3 py-2 text-center text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/50" role="status">
-          ¡Reclamaste {claimedAll.granted} monedas de {claimedAll.count} {claimedAll.count === 1 ? 'misión' : 'misiones'}!
+          {t(claimedAll.count === 1 ? 'profile.claimedMissionsOne' : 'profile.claimedMissionsMany', { coins: claimedAll.granted, count: claimedAll.count })}
         </p>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {MISSION_SECTIONS.map(({ period, title, hint }) => {
+        {MISSION_SECTIONS.map(({ period, titleKey, hintKey }) => {
           const list = period === 'daily' ? economy.missions.daily : economy.missions.weekly;
           return (
             <section key={period} className="mb-4 last:mb-0">
               <div className="mb-2 flex items-baseline justify-between gap-2">
-                <h3 className="text-sm font-extrabold uppercase tracking-wide text-amber-50">{title}</h3>
+                <h3 className="text-sm font-extrabold uppercase tracking-wide text-amber-50">{t(titleKey)}</h3>
                 <span className="text-xs text-amber-100/60">
-                  {hint} · en {timeUntilReset(period)}
+                  {t('profile.missionsResetIn', { hint: t(hintKey), time: timeUntilReset(period) })}
                 </span>
               </div>
               <ul className="space-y-2">
@@ -206,6 +209,7 @@ function MissionsTab() {
 }
 
 function AchievementRow({ def, snap }: { def: AchievementDef; snap: AchievementSnapshot }) {
+  const t = useT();
   const economy = useEconomy();
   const { playSound } = useGameSounds();
   const [claimedToast, setClaimedToast] = useState<number | null>(null);
@@ -242,8 +246,8 @@ function AchievementRow({ def, snap }: { def: AchievementDef; snap: AchievementS
             <Icon className="h-5 w-5" aria-hidden />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-extrabold text-amber-50">{def.title}</p>
-            <p className="mt-0.5 text-xs leading-snug text-amber-100/70">{def.description}</p>
+            <p className="text-sm font-extrabold text-amber-50">{t(def.titleKey)}</p>
+            <p className="mt-0.5 text-xs leading-snug text-amber-100/70">{t(def.descriptionKey)}</p>
           </div>
         </div>
         <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-1 text-xs font-extrabold text-amber-300 ring-1 ring-amber-300/60">
@@ -258,7 +262,7 @@ function AchievementRow({ def, snap }: { def: AchievementDef; snap: AchievementS
           aria-valuenow={current}
           aria-valuemin={0}
           aria-valuemax={target}
-          aria-label={`${def.title}: ${current} de ${target}`}
+          aria-label={t('profile.progressOf', { title: t(def.titleKey), current, target })}
         >
           <div
             className={`h-full rounded-full transition-all ${unlocked ? 'bg-amber-300' : 'bg-emerald-400'}`}
@@ -271,7 +275,7 @@ function AchievementRow({ def, snap }: { def: AchievementDef; snap: AchievementS
         {claimed ? (
           <span className="flex shrink-0 items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-300/50">
             <Check className="h-3.5 w-3.5" aria-hidden />
-            Reclamado
+            {t('profile.achievementClaimed')}
           </span>
         ) : (
           <button
@@ -284,13 +288,13 @@ function AchievementRow({ def, snap }: { def: AchievementDef; snap: AchievementS
                 : 'cursor-not-allowed bg-black/30 text-amber-100/40 ring-1 ring-amber-100/10'
             }`}
           >
-            Reclamar
+            {t('profile.claim')}
           </button>
         )}
       </div>
       {claimedToast !== null && (
         <p className="mt-2 text-xs font-extrabold text-amber-300" role="status">
-          ¡+{claimedToast} monedas!
+          {t('profile.coinsToast', { coins: claimedToast })}
         </p>
       )}
     </li>
@@ -298,6 +302,7 @@ function AchievementRow({ def, snap }: { def: AchievementDef; snap: AchievementS
 }
 
 function AchievementsTab() {
+  const t = useT();
   const economy = useEconomy();
   const { playSound } = useGameSounds();
   const [claimedAll, setClaimedAll] = useState<{ granted: number; count: number } | null>(null);
@@ -338,17 +343,17 @@ function AchievementsTab() {
         <Flame className="h-5 w-5 shrink-0 text-orange-300" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-extrabold text-orange-100">
-            Racha diaria: {streakDays} {streakDays === 1 ? 'día' : 'días'}
+            {t(streakDays === 1 ? 'profile.dailyStreakOne' : 'profile.dailyStreakMany', { days: streakDays })}
           </p>
           <p className="line-clamp-1 text-xs leading-snug text-orange-100/70">
             {streakDays === 0
-              ? 'Gira la rueda hoy para empezar tu racha (+50 extra el primer día).'
-              : `Gira mañana y suma +${streakBonusForDay(streakDays + 1)} extra; si saltas un día, vuelve a 1.`}
+              ? t('profile.streakStartHint')
+              : t('profile.streakNextHint', { bonus: streakBonusForDay(streakDays + 1) })}
           </p>
         </div>
       </div>
       <p className="mb-2 shrink-0 text-xs leading-snug text-amber-100/70 [@media(max-height:500px)]:hidden">
-        Desbloquea logros jugando; cada uno se cobra una sola vez.
+        {t('profile.achievementsIntro')}
       </p>
       <button
         type="button"
@@ -357,14 +362,14 @@ function AchievementsTab() {
         className="btn-gold mb-2 flex min-h-[34px] w-full shrink-0 touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-extrabold transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:500px)]:mb-1 [@media(max-height:500px)]:min-h-[30px]"
       >
         <Gift className="h-4 w-4 shrink-0" aria-hidden />
-        {pending.count === 0 ? 'Reclamar todo' : `Reclamar todo · +${pending.coins} monedas`}
+        {pending.count === 0 ? t('profile.claimAll') : t('profile.claimAllCoins', { coins: pending.coins })}
       </button>
       {claimedAll !== null && (
         <p
           className="mb-3 shrink-0 rounded-xl bg-amber-400/15 px-3 py-2 text-center text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/50"
           role="status"
         >
-          ¡Reclamaste {claimedAll.granted} monedas de {claimedAll.count} {claimedAll.count === 1 ? 'logro' : 'logros'}!
+          {t(claimedAll.count === 1 ? 'profile.claimedAchievementsOne' : 'profile.claimedAchievementsMany', { coins: claimedAll.granted, count: claimedAll.count })}
         </p>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -385,6 +390,7 @@ export default function MissionsAchievementsModal({
   onClose: () => void;
   initialTab?: ProgressTab;
 }) {
+  const t = useT();
   const economy = useEconomy();
   const [tab, setTab] = useState<ProgressTab>(initialTab);
   // Pendientes de reclamar por apartado: cada pestaña lleva su propia insignia.
@@ -396,7 +402,7 @@ export default function MissionsAchievementsModal({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
       role="dialog"
-      aria-label="Misiones y logros"
+      aria-label={t('profile.missionsAndAchievements')}
       onClick={onClose}
     >
       {/* Altura fija (h-full del overlay): sin ella el panel solo tenía
@@ -412,12 +418,12 @@ export default function MissionsAchievementsModal({
             {tab === 'missions' ? (
               <>
                 <Target className="h-5 w-5 shrink-0 text-amber-300" aria-hidden />
-                Misiones
+                {t('profile.missions')}
               </>
             ) : (
               <>
                 <Trophy className="h-5 w-5 shrink-0 text-amber-300" aria-hidden />
-                Logros
+                {t('profile.achievements')}
                 <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-extrabold text-amber-300 ring-1 ring-amber-300/60">
                   {unlockedCount}/{ACHIEVEMENTS.length}
                 </span>
@@ -427,19 +433,19 @@ export default function MissionsAchievementsModal({
           <div className="flex shrink-0 items-center gap-2">
             <span className="flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/60">
               <Coins className="h-4 w-4" aria-hidden />
-              {economy.coins} monedas
+              {economy.coins} {t('common.coins')}
             </span>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Cerrar misiones y logros"
+              aria-label={t('profile.closeMissionsAndAchievements')}
               className="wood-chip grid h-9 w-9 shrink-0 touch-manipulation place-items-center rounded-lg transition-transform active:scale-95 [@media(max-height:500px)]:h-8 [@media(max-height:500px)]:w-8"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
-        <div className="mb-2 grid shrink-0 grid-cols-2 gap-2 [@media(max-height:500px)]:mb-1" role="tablist" aria-label="Apartados de progreso">
+        <div className="mb-2 grid shrink-0 grid-cols-2 gap-2 [@media(max-height:500px)]:mb-1" role="tablist" aria-label={t('profile.progressSections')}>
           <button
             type="button"
             role="tab"
@@ -452,7 +458,7 @@ export default function MissionsAchievementsModal({
             }`}
           >
             <Target className="h-4 w-4 shrink-0" aria-hidden />
-            Misiones
+            {t('profile.missions')}
             {missionsReady > 0 && (
               <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1.5 text-[11px] font-extrabold text-amber-950 ring-1 ring-amber-950/40">
                 {missionsReady}
@@ -471,7 +477,7 @@ export default function MissionsAchievementsModal({
             }`}
           >
             <Trophy className="h-4 w-4 shrink-0" aria-hidden />
-            Logros
+            {t('profile.achievements')}
             <span className="text-xs font-extrabold tabular-nums opacity-80">
               {unlockedCount}/{ACHIEVEMENTS.length}
             </span>

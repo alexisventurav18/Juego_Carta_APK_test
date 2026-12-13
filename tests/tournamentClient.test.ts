@@ -7,6 +7,12 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf-8');
 
+// Tras la i18n, el texto español vive en el diccionario y el componente usa
+// la clave: se afirman ambas cosas (clave en el fuente + texto exacto).
+const social = read('src/i18n/strings/social.ts');
+const menu = read('src/i18n/strings/menu.ts');
+const common = read('src/i18n/strings/common.ts');
+
 /**
  * Torneos (cliente): la información viene del servidor (el cliente no calcula
  * rotaciones), el modal muestra cuenta atrás, top 10 y reclamo del podio, y
@@ -45,16 +51,20 @@ describe('torneos (cliente): el modal y el botón de jugar', () => {
     const modal = read('src/components/TournamentModal.tsx');
     assert.ok(modal.includes('formatCountdown('), 'TournamentModal: la cuenta atrás usa formatCountdown');
     assert.ok(modal.includes('TOURNAMENT_PRIZES'), 'TournamentModal: muestra los premios del podio');
-    assert.ok(modal.includes('Clasificación'), 'TournamentModal: sección de clasificación');
-    assert.ok(modal.includes('Tú'), 'TournamentModal: mi fila lleva la marca "Tú"');
-    assert.ok(modal.includes('Reclamar premio'), 'TournamentModal: botón de reclamo del podio');
+    assert.ok(modal.includes("t('social.standings')"), 'TournamentModal: sección de clasificación (clave social.standings)');
+    assert.ok(social.includes("'social.standings': 'Clasificación'"), 'diccionario social: "Clasificación" sigue en español (social.standings)');
+    assert.ok(modal.includes("t('common.you')"), 'TournamentModal: mi fila lleva la marca "Tú" (clave common.you)');
+    assert.ok(common.includes("'common.you': 'Tú'"), 'diccionario common: "Tú" sigue en español (common.you)');
+    assert.ok(modal.includes("t('social.claimPrize')"), 'TournamentModal: botón de reclamo del podio (clave social.claimPrize)');
+    assert.ok(social.includes("'social.claimPrize': 'Reclamar premio'"), 'diccionario social: "Reclamar premio" sigue en español (social.claimPrize)');
     assert.ok(modal.includes('tournamentClaim()'), 'TournamentModal: el reclamo llama a tournamentClaim()');
     assert.ok(modal.includes("claimPrize(`tournament:"), 'TournamentModal: el premio se suma con clave del torneo');
   });
 
   it('"Jugar torneo" lanza el matchmaking en el modo del torneo', () => {
     const modal = read('src/components/TournamentModal.tsx');
-    assert.ok(modal.includes('Jugar torneo'), 'TournamentModal: botón "Jugar torneo"');
+    assert.ok(modal.includes("t('social.playTournament')"), 'TournamentModal: botón "Jugar torneo" (clave social.playTournament)');
+    assert.ok(social.includes("'social.playTournament': 'Jugar torneo'"), 'diccionario social: "Jugar torneo" sigue en español (social.playTournament)');
     assert.ok(modal.includes('onPlayTournament(tournament.game)'), 'TournamentModal: juega en el modo del torneo');
     const lobby = read('src/components/Lobby.tsx');
     assert.ok(lobby.includes('onPlayTournament={playTournament}'), 'Lobby: el modal juega con playTournament');
@@ -71,9 +81,24 @@ describe('torneos (cliente): tarjeta en el menú', () => {
     const lobby = read('src/components/Lobby.tsx');
     assert.ok(lobby.includes('tournamentBanner'), 'Lobby: la tarjeta del torneo es tournamentBanner');
     assert.ok(lobby.includes('setTournamentOpen(true)'), 'Lobby: la tarjeta abre el modal del torneo');
-    assert.ok(lobby.includes('tus puntos:'), 'Lobby: la tarjeta muestra mis puntos en el torneo');
-    assert.ok(lobby.includes('empieza en'), 'Lobby: la tarjeta dice cuándo empieza el torneo próximo');
-    assert.ok(lobby.includes('termina en'), 'Lobby: la tarjeta dice cuándo termina el torneo activo');
+    assert.ok(
+      lobby.includes("t('menu.tournamentYourPoints', { points: tournamentSummary.me.points })"),
+      'Lobby: la tarjeta muestra mis puntos en el torneo (clave menu.tournamentYourPoints)',
+    );
+    assert.ok(
+      menu.includes("'menu.tournamentYourPoints': ' · tus puntos: {points}'"),
+      'diccionario menu: "tus puntos:" sigue en español (menu.tournamentYourPoints)',
+    );
+    assert.ok(lobby.includes("t('menu.tournamentStartsIn', {"), 'Lobby: la tarjeta dice cuándo empieza el torneo próximo (clave menu.tournamentStartsIn)');
+    assert.ok(
+      menu.includes("'menu.tournamentStartsIn': 'Torneo de {game} · empieza en {countdown}'"),
+      'diccionario menu: "empieza en" sigue en español (menu.tournamentStartsIn)',
+    );
+    assert.ok(lobby.includes("t('menu.tournamentEndsIn', {"), 'Lobby: la tarjeta dice cuándo termina el torneo activo (clave menu.tournamentEndsIn)');
+    assert.ok(
+      menu.includes("'menu.tournamentEndsIn': 'Torneo de {game} · termina en {countdown}{points}'"),
+      'diccionario menu: "termina en" sigue en español (menu.tournamentEndsIn)',
+    );
     assert.ok(lobby.includes('tournamentInfo()'), 'Lobby: el menú pide el torneo al entrar');
   });
 

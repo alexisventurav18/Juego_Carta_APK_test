@@ -12,6 +12,9 @@ const options = readFileSync('src/components/options/OptionsModal.tsx', 'utf8');
 const profile = readFileSync('src/components/ProfileModal.tsx', 'utf8');
 const store = readFileSync('src/components/Store.tsx', 'utf8');
 const recovery = readFileSync('src/components/RecoveryModal.tsx', 'utf8');
+const menuStrings = readFileSync('src/i18n/strings/menu.ts', 'utf8');
+const optionsStrings = readFileSync('src/i18n/strings/options.ts', 'utf8');
+const profileStrings = readFileSync('src/i18n/strings/profile.ts', 'utf8');
 
 function count(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
@@ -21,8 +24,12 @@ describe('menú limpio: una sola entrada por función', () => {
   it('A1: la ficha de Monedas es la única entrada a la Tienda', () => {
     assert.ok(!lobby.includes('ShoppingBag'), 'el botón "Tienda" ya no existe');
     assert.ok(
-      lobby.includes('Tienda, tienes'),
-      'la ficha de Monedas anuncia que es la Tienda',
+      lobby.includes("t('menu.storeAria'"),
+      'la ficha de Monedas anuncia que es la Tienda (menu.storeAria)',
+    );
+    assert.ok(
+      menuStrings.includes("'menu.storeAria': 'Tienda, tienes {coins} monedas'"),
+      'diccionario menu: menu.storeAria sigue anunciando la Tienda y las monedas',
     );
     assert.ok(
       lobby.includes("onClick={() => setStoreOpen(true)}"),
@@ -53,6 +60,10 @@ describe('menú limpio: una sola entrada por función', () => {
       !lobby.includes('Racha diaria:'),
       'ya no hay botón aparte de racha diaria',
     );
+    assert.ok(
+      !lobby.includes('profile.dailyStreak'),
+      'ya no hay botón aparte de racha diaria (sin claves profile.dailyStreak*)',
+    );
   });
 
   it('B1: Opciones ya no tiene selectores de apariencia; una fila abre la Tienda', () => {
@@ -60,13 +71,17 @@ describe('menú limpio: una sola entrada por función', () => {
     assert.ok(!options.includes('Reverso de las cartas'), 'no queda el selector de dorsos');
     assert.ok(!options.includes('Mesa de juego'), 'no queda el selector de mesas');
     assert.ok(!options.includes('Menú principal'), 'no queda el selector de fondos');
-    assert.ok(options.includes('Abrir Tienda'), 'la fila de Apariencia abre la Tienda');
+    assert.ok(options.includes("t('options.openStore')"), 'la fila de Apariencia abre la Tienda (options.openStore)');
+    assert.ok(
+      optionsStrings.includes("'options.openStore': 'Abrir Tienda'"),
+      'diccionario options: options.openStore sigue diciendo "Abrir Tienda"',
+    );
     assert.ok(
       options.includes('window.dispatchEvent(new CustomEvent(OPEN_STORE_EVENT))'),
       'la fila despacha el evento de abrir la Tienda',
     );
     assert.ok(
-      store.includes("export const OPEN_STORE_EVENT = 'cartas:open-store'"),
+      store.includes('export const OPEN_STORE_EVENT = "cartas:open-store"'),
       'el evento se define junto a la Tienda',
     );
     assert.ok(lobby.includes('OPEN_STORE_EVENT'), 'el menú importa el evento');
@@ -81,30 +96,53 @@ describe('menú limpio: una sola entrada por función', () => {
   });
 
   it('B4: el código de respaldo vive en Opciones, con copiar; el Perfil solo enlaza', () => {
-    assert.ok(options.includes('Mi código de respaldo'), 'Opciones muestra el código');
-    assert.ok(options.includes('Copiar código'), 'Opciones deja copiarlo');
+    assert.ok(options.includes("t('options.myBackupCode')"), 'Opciones muestra el código (options.myBackupCode)');
+    assert.ok(
+      optionsStrings.includes("'options.myBackupCode': 'Mi código de respaldo'"),
+      'diccionario options: options.myBackupCode sigue diciendo "Mi código de respaldo"',
+    );
+    assert.ok(options.includes("t('options.copyCode')"), 'Opciones deja copiarlo (options.copyCode)');
+    assert.ok(
+      optionsStrings.includes("'options.copyCode': 'Copiar código'"),
+      'diccionario options: options.copyCode sigue diciendo "Copiar código"',
+    );
     assert.ok(
       options.includes('encodeRecoveryCode'),
       'Opciones usa la misma fuente del código que usaba el Perfil',
     );
     assert.ok(
-      profile.includes('Ver en Opciones'),
-      'el Perfil enlaza a Opciones en vez de mostrar el código',
+      profile.includes("t('profile.viewInOptions')"),
+      'el Perfil enlaza a Opciones en vez de mostrar el código (profile.viewInOptions)',
+    );
+    assert.ok(
+      profileStrings.includes("'profile.viewInOptions': 'Ver en Opciones'"),
+      'diccionario profile: profile.viewInOptions sigue diciendo "Ver en Opciones"',
     );
     assert.ok(!profile.includes('encodeRecoveryCode'), 'el Perfil ya no genera el código');
     assert.ok(!profile.includes('Copiar código'), 'el Perfil ya no copia el código');
+    assert.ok(!profile.includes('options.copyCode'), 'el Perfil ya no copia el código (sin options.copyCode)');
     assert.ok(
-      recovery.includes('Opciones → Progreso en la nube'),
-      'la recuperación manda a Opciones, no al Perfil',
+      recovery.includes("t('options.recoveryIntro')"),
+      'la recuperación manda a Opciones, no al Perfil (options.recoveryIntro)',
+    );
+    assert.ok(
+      optionsStrings.includes('Opciones → Progreso en la nube'),
+      'diccionario options: la recuperación sigue mandando a Opciones → Progreso en la nube',
     );
     assert.ok(
       !recovery.includes('Perfil → Código de respaldo'),
       'la recuperación ya no manda al Perfil',
     );
+    assert.ok(
+      !optionsStrings.includes('Perfil → Código de respaldo'),
+      'diccionario options: la recuperación ya no manda al Perfil',
+    );
   });
 
   it('A4: la Tienda ya no muestra las insignias de victorias y racha', () => {
     assert.ok(!store.includes('Racha de'), 'la Tienda no muestra la racha');
+    assert.ok(!store.includes('store.streakOneDay'), 'la Tienda no muestra la racha (sin store.streakOneDay)');
+    assert.ok(!store.includes('store.streakManyDays'), 'la Tienda no muestra la racha (sin store.streakManyDays)');
     assert.ok(!store.includes('economy.wins'), 'la Tienda no muestra las victorias');
     assert.ok(!store.includes('victorias'), 'la Tienda no muestra el conteo de victorias');
   });

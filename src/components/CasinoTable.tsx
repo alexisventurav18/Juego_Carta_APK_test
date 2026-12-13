@@ -21,7 +21,8 @@ import {
   tableItems,
 } from '@/games/casinoCapture';
 import type { Card } from '@/games/cards';
-import { isBotPlayer, teamName, teamOf } from '@/games/shared';
+import { isBotPlayer, teamOf } from '@/games/shared';
+import type { ScoreLine } from '@/games/shared';
 import { useGameSounds } from '@/hooks/useGameSounds';
 import { useWinReward } from '@/hooks/useWinReward';
 import { GAME_ENVIRONMENTS } from '@/lib/visualPrefs';
@@ -50,6 +51,7 @@ import { TB_DROP, TB_FORM, TB_MAIN } from './table/styles';
 import { useDealFlights } from './table/useDealFlights';
 import { centerOf, useFlights } from './table/useFlights';
 import { PANEL_BUTTON_QUIET, CHIP_BUTTON } from './wood/styles';
+import { useT, type TranslationKey } from '../i18n';
 
 interface CasinoTableProps {
   state: CasinoState;
@@ -96,6 +98,7 @@ function isCasinoPointCard(card: { rank: number; suit: string }): boolean {
  * sobre una carta de la mesa para capturarla).
  */
 export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, connection, onRetry, notice, resultFooter, onRematch, onDealingChange }: CasinoTableProps) {
+  const t = useT();
   const [cardId, setCardId] = useState<string | null>(null);
   const [capturedOpen, setCapturedOpen] = useState(false);
   const [tableIds, setTableIds] = useState<string[]>([]);
@@ -177,11 +180,55 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
   const iWon = state.winnerTeam === teamOf(seat);
   const winReward = useWinReward(state, seat);
   const myTeam = teamOf(seat);
+  // Nombre del equipo ("A y B"): la lógica compartida lo une siempre con "y", así que se
+  // compone aquí para que la conjunción siga el idioma elegido.
+  const teamLabel = (team: number): string =>
+    state.players
+      .filter((_, s) => teamOf(s) === team)
+      .map((player) => player.name)
+      .reduce((acc, name) => (acc ? t('casino.teamAnd', { first: acc, second: name }) : name), '');
+  // Líneas de puntuación: la lógica compartida las genera en español; se mapean aquí por
+  // su texto exacto (etiqueta y detalle) para mostrarlas en el idioma elegido.
+  const scoreLabelKey: Record<string, TranslationKey> = {
+    'Mayoría de cartas': 'casino.scoreCardsMajority',
+    'Gran Casino': 'casino.scoreBigCasino',
+    'Dueño': 'casino.scoreLittleCasino',
+    'Mayoría de picas': 'casino.scoreSpadesMajority',
+    Ases: 'casino.scoreAces',
+    Viraos: 'casino.scoreSweeps',
+  };
+  const translateScoreDetail = (detail: string | undefined): string | undefined => {
+    if (!detail) return detail;
+    const notCounted = ' · no cuenta en el cierre';
+    if (detail.endsWith(notCounted)) {
+      const core = translateScoreDetail(detail.slice(0, -notCounted.length)) ?? '';
+      return t('casino.scoreNotCounted', { detail: core });
+    }
+    if (detail === '10 de diamantes') return t('casino.scoreTenOfDiamonds');
+    if (detail === '2 de picas') return t('casino.scoreTwoOfSpades');
+    if (detail === '1 mesa limpia · 1 punto cada una') return t('casino.scoreSweepDetailOne');
+    let match = /^(\d+) de (\d+) cartas$/.exec(detail);
+    if (match) return t('casino.scoreCardsOfTotal', { count: match[1], total: match[2] });
+    match = /^(\d+) de (\d+) picas$/.exec(detail);
+    if (match) return t('casino.scoreSpadesOfTotal', { count: match[1], total: match[2] });
+    match = /^(\d+) de 4 · 1 punto cada uno$/.exec(detail);
+    if (match) return t('casino.scoreAcesDetail', { count: match[1] });
+    match = /^(\d+) mesas limpias · 1 punto cada una$/.exec(detail);
+    if (match) return t('casino.scoreSweepDetailMany', { count: match[1] });
+    return detail;
+  };
+  const translatedLines = state.summary?.lines.map((teamLines) =>
+    teamLines.map((line) => ({
+      ...line,
+      label: scoreLabelKey[line.label] ? t(scoreLabelKey[line.label]) : line.label,
+      detail: translateScoreDetail(line.detail),
+    })),
+  ) as [ScoreLine[], ScoreLine[]] | undefined;
   const closingAlerts: ClosingAlert[] = [0, 1].flatMap((team) => {
     const needs = closingNeeds(state.scores[team]);
     if (!needs) return [];
     const entered = state.summary !== null && (state.summary.needs?.[team] ?? null) === null;
-    return [{ team: teamName(state.players, team), score: state.scores[team], needs, entered }];
+    return [{ team: teamLabel(team), score: state.scores[team], needs, entered }];
   });
   const showClosingAlert =
     notificationsOn &&
@@ -395,41 +442,37 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
   const hint = (() => {
     if (state.phase !== 'playing') return '';
     if (deal.dealing) {
-      if (deal.dealingTo === null) return 'Barajando el mazo...';
-      if (deal.dealingTo === 'table') return 'Poniendo cartas en la mesa...';
-      return `Repartiendo a ${state.players[deal.dealingTo].name}...`;
+      if (deal.dealingTo === null) return t('casino.shuffling');
+      if (deal.dealingTo === 'table') return t('casino.placingTable');
+      return t('casino.dealingTo', { name: state.players[deal.dealingTo].name });
     }
-    if (!myTurn) return `Turno de ${state.players[state.turn].name}.`;
-    if (!card) return mustCapture
-      ? 'Tienes una jugada para llevarte cartas: elige una carta que pueda capturar.'
-      : 'Elige una carta de tu mano o arrástrala a la mesa.';
-    if (captureReady) return 'Listo: te llevas las cartas seleccionadas.';
+    if (!myTurn) return t('casino.turnOf', { name: state.players[state.turn].name });
+    if (!card) return mustCapture ? t('casino.mustCaptureChoose') : t('casino.chooseCard');
+    if (captureReady) return t('casino.captureReady');
     if (expandedValue !== null) {
       if (expandTarget?.kind === 'pairs') {
         return selectedLoose.length === 0
-          ? `Puedes añadir tu carta al par de ${expandedValue}.`
-          : `Puedes apilar tu carta y las cartas sueltas sobre el par de ${expandedValue}.`;
+          ? t('casino.addToPair', { value: expandedValue })
+          : t('casino.stackOnPair', { value: expandedValue });
       }
-      return `Puedes ampliar la combinación a ${expandedValue} con tu carta y las cartas sueltas.`;
+      return t('casino.expandBuild', { value: expandedValue });
     }
-    if (raisedValue !== null) return `Puedes subir la combinación a ${raisedValue} con tu carta.`;
+    if (raisedValue !== null) return t('casino.raiseBuild', { value: raisedValue });
     if (convertedValue !== null) {
       return raiseTarget?.kind === 'pairs'
-        ? `Puedes añadir una carta de ${convertedValue} a tus pares.`
-        : `Puedes convertir la sumatoria en pares de ${convertedValue}.`;
+        ? t('casino.addToPairs', { value: convertedValue })
+        : t('casino.convertToPairs', { value: convertedValue });
     }
     if (sumValue !== null && mergeCard) {
-      return `Puedes formar una sumatoria de ${sumValue} y unirla a la carta ${sumValue} de la mesa para hacer pares.`;
+      return t('casino.sumAndPair', { value: sumValue });
     }
-    if (sumValue !== null) return `Puedes formar una sumatoria de ${sumValue}.`;
-    if (pairsValue !== null) return `Puedes formar pares de ${pairsValue}.`;
-    if (selectedItems.length > 0) return 'Esa selección no es válida con tu carta.';
+    if (sumValue !== null) return t('casino.makeSum', { value: sumValue });
+    if (pairsValue !== null) return t('casino.makePairs', { value: pairsValue });
+    if (selectedItems.length > 0) return t('casino.invalidSelection');
     if (mustCapture) {
-      return cardCanCapture
-        ? 'Tienes una jugada: elige las cartas de la mesa que te llevas.'
-        : 'Con esta carta no puedes llevarte nada: elige otra carta.';
+      return cardCanCapture ? t('casino.mustCapturePick') : t('casino.cannotTake');
     }
-    return 'Deja tu carta en la mesa (arrástrala) o une cartas sueltas para formar una combinación.';
+    return t('casino.dropOrBuild');
   })();
 
   // Con muchos grupos en la mesa las cartas se achican solas para que nada quede fuera de pantalla.
@@ -443,11 +486,17 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
   ) as CSSProperties;
 
   const statusText =
-    state.phase === 'gameOver' ? 'Fin' : state.phase === 'roundEnd' ? 'Fin de ronda' : deal.dealing ? 'Reparto' : '';
+    state.phase === 'gameOver'
+      ? t('casino.statusEnd')
+      : state.phase === 'roundEnd'
+        ? t('casino.statusRoundEnd')
+        : deal.dealing
+          ? t('casino.statusDealing')
+          : '';
   const turnLabel =
     state.phase === 'playing' && !deal.dealing
       ? state.turn === seat
-        ? 'Tu turno'
+        ? t('casino.yourTurn')
         : state.players[state.turn].name
       : statusText;
   const handAll = state.hands[seat];
@@ -503,7 +552,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
     return (
       <div
         key={`score-${team}`}
-        title={teamName(state.players, team)}
+        title={teamLabel(team)}
         style={{ boxShadow: `inset 0 0 0 2px ${color.main}, inset 0 -4px 8px rgb(0 0 0 / 0.45), 0 3px 8px rgb(0 0 0 / 0.5)` }}
         className="wood-block pointer-events-none relative z-30 flex w-[clamp(96px,15dvw,136px)] shrink-0 flex-col rounded-lg px-1.5 py-0.5"
       >
@@ -513,9 +562,9 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
             {/* El candado siempre ocupa su hueco: si aparece solo al entrar en cierre, la etiqueta se mueve. */}
             <Lock
               className={`h-2.5 w-2.5 shrink-0 text-amber-300 ${needs ? '' : 'invisible'}`}
-              aria-label={needs ? 'Cierre obligatorio' : undefined}
+              aria-label={needs ? t('casino.closingRequired') : undefined}
             />
-            <span className="truncate">{color.label}</span>
+            <span className="truncate">{t(color.labelKey)}</span>
           </span>
           <span className="flex shrink-0 items-center gap-0.5 tabular-nums text-amber-300">
             <Sparkles className="h-2.5 w-2.5" aria-hidden />
@@ -551,7 +600,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
           <button
             type="button"
             onClick={() => setCapturedOpen(true)}
-            aria-label={`Cartas capturadas: ${capturedTotal}`}
+            aria-label={t('casino.capturedCount', { count: capturedTotal })}
             // En pantallas muy estrechas se oculta: con Salir + este chip + el chip del mazo +
             // la píldora + el engranaje la barra no cabe y este chip se montaba sobre el del
             // mazo. El puntaje sigue visible en los paneles Nosotros/Ellos.
@@ -574,7 +623,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
       }
       controlsCenter={
         <>
-          <span className={`${CORNER_CHIP} w-[4.5rem] cursor-default justify-center`} title={`Cartas en el mazo: ${deckDisplayCount}`}>
+          <span className={`${CORNER_CHIP} w-[4.5rem] cursor-default justify-center`} title={t('casino.deckCountTitle', { count: deckDisplayCount })}>
             <Layers className="h-4 w-4 text-amber-300" aria-hidden />
             {deckDisplayCount}
           </span>
@@ -610,7 +659,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
               controles, no pintado sobre el dorso (encima del dibujo se leía mal y tapaba la carta). */}
           <div
             ref={deckRef}
-            title={`Mazo: ${deckDisplayCount} cartas`}
+            title={t('casino.deckTitle', { count: deckDisplayCount })}
             className="absolute left-[3%] top-1/2 z-10 -translate-y-1/2"
           >
             <span className="relative block rounded-lg shadow-[2px_2px_0_rgba(255,255,255,0.18),4px_4px_0_rgba(255,255,255,0.1)]">
@@ -624,7 +673,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
             className="absolute inset-x-[15%] bottom-[24%] top-[14%] z-10 flex flex-wrap content-center items-center justify-center gap-x-2 gap-y-3 overflow-visible"
           >
             {state.table.length === 0 && state.builds.length === 0 && !deal.dealing && (
-              <p className="rounded-full bg-black/45 px-3 py-1 text-center text-sm text-amber-100/90">La mesa está vacía.</p>
+              <p className="rounded-full bg-black/45 px-3 py-1 text-center text-sm text-amber-100/90">{t('casino.emptyTable')}</p>
             )}
             {state.table.map((c, i) =>
               deal.isTableDealt(i) ? (
@@ -642,7 +691,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
                   />
                   {c.id === pointCardId && (
                     <span className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap btn-gold rounded-full px-2 py-1 text-[10px] font-extrabold shadow-md">
-                      Carta de puntos
+                      {t('casino.pointCard')}
                     </span>
                   )}
                 </div>
@@ -663,7 +712,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
 
           {captureNotice && captureFlightKey === currentCaptureKey && (
             <CaptureFlight
-              playerName={state.players[captureNotice.seat]?.name ?? 'Jugador'}
+              playerName={state.players[captureNotice.seat]?.name ?? t('common.player')}
               card={captureNotice.card}
               capturedCount={captureNotice.capturedCount}
               virao={captureNotice.virao}
@@ -711,40 +760,40 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
         playing ? (
           <div className="grid w-full grid-cols-2 gap-1">
             <button type="button" onClick={capture} disabled={!captureReady} data-gp-action="primary" className={TB_MAIN}>
-              Capturar
+              {t('casino.capture')}
             </button>
             {showRaise && (
               <>
                 <button type="button" onClick={raise} disabled={raisedValue === null} className={TB_FORM}>
-                  Subir
+                  {t('casino.raise')}
                 </button>
                 <button type="button" onClick={convert} disabled={convertedValue === null} className={TB_FORM}>
-                  Convertir
+                  {t('casino.convert')}
                 </button>
               </>
             )}
             {showExpand && (
               <button type="button" onClick={expand} disabled={expandedValue === null} className={TB_FORM}>
-                Ampliar
+                {t('casino.expand')}
               </button>
             )}
             {showFormation && (
               <>
                 <button type="button" onClick={buildSum} disabled={sumValue === null} className={TB_FORM}>
-                  Sumar
+                  {t('casino.sum')}
                 </button>
                 {mergeCard && (
-                  <button type="button" onClick={buildSumAndPairs} title="Sumar y unir a la carta de la mesa" className={TB_FORM}>
-                    Suma+Par
+                  <button type="button" onClick={buildSumAndPairs} title={t('casino.sumPlusPairTitle')} className={TB_FORM}>
+                    {t('casino.sumPlusPair')}
                   </button>
                 )}
                 <button type="button" onClick={buildPairs} disabled={pairsValue === null} className={TB_FORM}>
-                  Hacer Par
+                  {t('casino.makePair')}
                 </button>
               </>
             )}
             <button type="button" onClick={drop} disabled={!canDrop || !card} data-gp-action="secondary" className={TB_DROP}>
-              Tirar
+              {t('casino.drop')}
             </button>
           </div>
         ) : null
@@ -776,22 +825,22 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
             >
               <div
                 role="dialog"
-                aria-label="Cartas capturadas"
+                aria-label={t('casino.capturedCards')}
                 className="wood-panel max-h-[85dvh] w-full max-w-2xl overflow-y-auto p-4"
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-extrabold">Cartas capturadas</h2>
+                    <h2 className="text-sm font-extrabold">{t('casino.capturedCards')}</h2>
                     {roomLabel && <p className="text-xs text-amber-200/70">{roomLabel}</p>}
                   </div>
-                  <button type="button" onClick={() => setCapturedOpen(false)} aria-label="Cerrar" className={CHIP_BUTTON}>
+                  <button type="button" onClick={() => setCapturedOpen(false)} aria-label={t('common.close')} className={CHIP_BUTTON}>
                     <X className="h-4 w-4" />
                   </button>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {([0, 1] as const).map((team) => (
-                    <CapturedPile key={team} title={teamName(state.players, team)} groups={state.captured[team]} />
+                    <CapturedPile key={team} title={teamLabel(team)} groups={state.captured[team]} />
                   ))}
                 </div>
               </div>
@@ -804,12 +853,12 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
                 <RoundResultPanel
                   title={
                     state.phase === 'gameOver' && state.winnerTeam !== null
-                      ? `Ganó ${teamName(state.players, state.winnerTeam)}`
-                      : `Resultado de la ronda ${state.roundNo}`
+                      ? t('casino.teamWon', { team: teamLabel(state.winnerTeam) })
+                      : t('casino.roundResult', { round: state.roundNo })
                   }
-                  lines={state.summary.lines}
+                  lines={translatedLines ?? state.summary.lines}
                   totals={state.summary.totals}
-                  teamNames={[teamName(state.players, 0), teamName(state.players, 1)]}
+                  teamNames={[teamLabel(0), teamLabel(1)]}
                   compact
                   onNextRound={state.phase === 'roundEnd' && seat === nextDealer ? () => onMove({ type: 'nextRound' }) : undefined}
                   waitingFor={state.phase === 'roundEnd' ? state.players[nextDealer].name : undefined}
@@ -824,7 +873,7 @@ export default function CasinoTable({ state, seat, onMove, onLeave, roomLabel, c
                 {onLeave && state.phase === 'gameOver' && (
                   <div className="flex justify-center">
                     <button type="button" onClick={onLeave} className={PANEL_BUTTON_QUIET}>
-                      Salir
+                      {t('common.exit')}
                     </button>
                   </div>
                 )}

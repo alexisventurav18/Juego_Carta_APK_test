@@ -25,6 +25,7 @@ import { useDealIntro } from '../useDealIntro';
 import CompletionRow from '../CompletionRow';
 import VictoryCelebration from '../VictoryCelebration';
 import { PANEL_BUTTON_QUIET } from '../wood/styles';
+import { t as translate, useT } from '../../i18n';
 import PilePad from './PilePad';
 
 export interface RobaitoTableProps {
@@ -58,8 +59,10 @@ const VARS = {
 /** Tiempo (ms) que tarda la animación de una carta jugada hasta llegar al centro. */
 const PLAY_FLIGHT_MS = 340;
 
+// Los ayudantes de fuera del componente usan translate (el t() fuera de React); el componente
+// se suscribe con useT() y al cambiar el idioma se repinta y los vuelve a llamar.
 function cardsWord(n: number): string {
-  return n === 1 ? '1 carta' : `${n} cartas`;
+  return n === 1 ? translate('robaito.cardCountOne') : translate('robaito.cardCountMany', { count: n });
 }
 
 /** Frase con la que se anuncia la última jugada. */
@@ -70,21 +73,24 @@ function describeEvent(event: RobaitoEvent, seat: number, names: string[]): stri
   let text: string;
   if (event.kind === 'steal') {
     const total = event.stolen.reduce((sum, s) => sum + s.count, 0);
-    const victims = event.stolen.map((s) => (s.seat === seat ? 'ti' : names[s.seat])).join(' y ');
+    const victims = event.stolen
+      .map((s) => (s.seat === seat ? translate('robaito.youObject') : names[s.seat]))
+      .join(translate('robaito.nameJoin'));
     text = me
-      ? `¡Robaíto! Con el ${rank} le robaste ${cardsWord(total)} a ${victims}.`
+      ? translate('robaito.eventStealMine', { rank, cards: cardsWord(total), victims })
       : event.stolen.some((s) => s.seat === seat)
-        ? `¡${who} te robó el paquete (${cardsWord(total)}) con un ${rank}!`
-        : `¡Robaíto! ${who} le robó ${cardsWord(total)} a ${victims} con un ${rank}.`;
+        ? translate('robaito.eventStealFromMe', { who, cards: cardsWord(total), rank })
+        : translate('robaito.eventStealOther', { who, cards: cardsWord(total), victims, rank });
   } else if (event.kind === 'capture') {
     text = me
-      ? `Levantaste ${cardsWord(event.gained)} con el ${rank}.`
-      : `${who} levantó ${cardsWord(event.gained)} con un ${rank}.`;
+      ? translate('robaito.eventCaptureMine', { cards: cardsWord(event.gained), rank })
+      : translate('robaito.eventCaptureOther', { who, cards: cardsWord(event.gained), rank });
   } else {
-    text = me ? `Botaste el ${rank} a la mesa.` : `${who} botó un ${rank} a la mesa.`;
+    text = me ? translate('robaito.eventDiscardMine', { rank }) : translate('robaito.eventDiscardOther', { who, rank });
   }
-  if (event.redeal) text += ' Se reparten cartas nuevas.';
-  if (event.swept > 0) text += ` Las ${event.swept} cartas sueltas pasan al último que se llevó cartas.`;
+  if (event.redeal) text += translate('robaito.eventRedeal');
+  if (event.swept > 0)
+    text += translate(event.swept === 1 ? 'robaito.eventSweptOne' : 'robaito.eventSweptMany', { count: event.swept });
   return text;
 }
 
@@ -94,6 +100,7 @@ function describeEvent(event: RobaitoEvent, seat: number, names: string[]): stri
  * o arrástrala al centro para jugarla.
  */
 export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, connection, onRetry, notice, resultFooter, onRematch, onDealingChange }: RobaitoTableProps) {
+  const t = useT();
   const game = useRobaitoGame({ state, seat, onMove });
   const { event } = game;
   const winReward = useWinReward(state, seat);
@@ -119,7 +126,7 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
   const { flights, spawn, endFlight, registerAnchor, anchorCenter } = useFlights();
   const { playSound } = useGameSounds();
 
-  const names = state.players.map((p, s) => (s === seat ? 'Tú' : p.name));
+  const names = state.players.map((p, s) => (s === seat ? t('common.you') : p.name));
   const hand = game.hand;
   const myTurn = game.myTurn && !deal.dealing;
   const showStartHint = useStartHint(myTurn, state.roundNo, game.gameOver);
@@ -218,18 +225,18 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
 
   const hint = (() => {
     if (!game.playing) return '';
-    if (deal.dealing) return 'Repartiendo las cartas...';
+    if (deal.dealing) return t('robaito.hintDealing');
     if (myTurn) {
-      if (game.selectedKind === 'steal') return '¡Esa carta le roba el paquete a un rival! Tócala de nuevo para jugarla.';
-      if (game.selectedKind === 'capture') return 'Esa carta levanta cartas de la mesa. Tócala de nuevo para jugarla.';
-      if (game.selected) return 'No empareja con nada: se quedará en la mesa.';
-      if (game.stealIds.size > 0) return '¡Puedes robar un paquete! Busca las cartas con aro dorado.';
-      return 'Tu turno: elige una carta o arrástrala a la mesa.';
+      if (game.selectedKind === 'steal') return t('robaito.hintStealSelected');
+      if (game.selectedKind === 'capture') return t('robaito.hintCaptureSelected');
+      if (game.selected) return t('robaito.hintNoMatch');
+      if (game.stealIds.size > 0) return t('robaito.hintCanSteal');
+      return t('robaito.hintYourTurn');
     }
-    return `Turno de ${state.players[state.turn].name}...`;
+    return t('robaito.hintTurnOf', { name: state.players[state.turn].name });
   })();
 
-  const turnLabel = game.gameOver ? 'Fin' : deal.dealing ? 'Reparto' : myTurn ? 'Tu turno' : names[state.turn];
+  const turnLabel = game.gameOver ? t('robaito.turnEnd') : deal.dealing ? t('robaito.turnDealing') : myTurn ? t('robaito.turnYours') : names[state.turn];
 
   const renderSeat = (s: number, side: 'left' | 'top' | 'right') => (
     <PlayerSeat
@@ -268,20 +275,20 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
     if (game.selectedKind === 'steal') {
       return (
         <button type="button" onClick={onClick} data-gp-action="primary" className={TB_SING}>
-          ¡Robar paquete!
+          {t('robaito.stealPileButton')}
         </button>
       );
     }
     if (game.selectedKind === 'capture') {
       return (
         <button type="button" onClick={onClick} data-gp-action="primary" className={TB_MAIN}>
-          Levantar cartas
+          {t('robaito.pickUpButton')}
         </button>
       );
     }
     return (
       <button type="button" onClick={onClick} disabled={disabled} data-gp-action="primary" className={TB_DROP}>
-        {game.selected ? 'Botar carta' : 'Jugar carta'}
+        {game.selected ? t('robaito.discardButton') : t('robaito.playCardButton')}
       </button>
     );
   })();
@@ -289,7 +296,7 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
   const standings = state.players
     .map((player, s) => ({ player, s, count: state.piles[s].length }))
     .sort((a, b) => b.count - a.count);
-  const winnerNames = state.winnerSeats.map((s) => names[s]).join(' y ');
+  const winnerNames = state.winnerSeats.map((s) => names[s]).join(t('robaito.nameJoin'));
   const bestCount = state.winnerSeats.length > 0 ? state.piles[state.winnerSeats[0]].length : 0;
 
   return (
@@ -309,7 +316,7 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
       ))}
       controlsCenter={
         <>
-          <span className={`${CORNER_CHIP} w-[4.5rem] cursor-default justify-center`} title={`Cartas en el mazo: ${deckDisplayCount}`}>
+          <span className={`${CORNER_CHIP} w-[4.5rem] cursor-default justify-center`} title={t('robaito.deckTitle', { count: deckDisplayCount })}>
             <Layers className="h-4 w-4 text-amber-300" aria-hidden />
             {deckDisplayCount}
           </span>
@@ -369,7 +376,7 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
           {/* Mazo y cartas de la mesa */}
           <div className="absolute inset-x-[15%] bottom-[24%] top-[8%] z-10 flex items-center justify-center gap-[clamp(10px,3dvw,28px)]">
             <div className="flex shrink-0 flex-col items-center">
-              <div ref={deckRef} className="relative" role="img" aria-label={`Mazo: ${deckDisplayCount} cartas`}>
+              <div ref={deckRef} className="relative" role="img" aria-label={deckDisplayCount === 1 ? t('robaito.deckAriaOne') : t('robaito.deckAriaMany', { count: deckDisplayCount })}>
                 {deckDisplayCount > 0 ? (
                   <span className="block rounded-lg shadow-[2px_2px_0_rgba(255,255,255,0.18),4px_4px_0_rgba(255,255,255,0.1)]">
                     <DorsoUI className="h-[var(--th)]" />
@@ -383,10 +390,10 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
               </div>
               {/* La etiqueta tiene su propia línea reservada bajo la carta: antes iba pegada con -mt-2
                   y la propia carta la tapaba a la mitad ("Mazo" se leía recortado). */}
-              <span className="mt-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold leading-none text-amber-100 sm:text-xs">Mazo</span>
+              <span className="mt-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold leading-none text-amber-100 sm:text-xs">{t('robaito.deckLabel')}</span>
             </div>
 
-            <div ref={tableRef} className="flex min-w-0 items-center justify-center" aria-label="Cartas de la mesa">
+            <div ref={tableRef} className="flex min-w-0 items-center justify-center" aria-label={t('robaito.tableCardsAria')}>
               {state.table.length === 0 ? (
                 <span className="block aspect-[2.5/3.5] h-[var(--th)] rounded-lg border-2 border-dashed border-amber-100/40" />
               ) : (
@@ -461,16 +468,19 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
           {showEndNotice &&
             (game.iWon ? (
               <VictoryCelebration
-                title={game.tie ? '¡EMPATE!' : '¡GANASTE!'}
+                title={game.tie ? t('robaito.victoryTieTitle') : t('robaito.victoryTitle')}
                 message={
                   game.tie
-                    ? `Empataste con ${state.winnerSeats
-                        .filter((s) => s !== seat)
-                        .map((s) => names[s])
-                        .join(' y ')} con ${bestCount} cartas.`
-                    : `Juntaste ${bestCount} cartas en tu paquete.`
+                    ? t('robaito.victoryTieMessage', {
+                        names: state.winnerSeats
+                          .filter((s) => s !== seat)
+                          .map((s) => names[s])
+                          .join(t('robaito.nameJoin')),
+                        count: bestCount,
+                      })
+                    : t('robaito.victoryMessage', { count: bestCount })
                 }
-                continueLabel="Continuar"
+                continueLabel={t('common.continue')}
                 rewardCoins={game.iWon ? (winReward?.coins ?? null) : null}
                 xpGain={game.iWon ? (winReward?.xpGain ?? null) : null}
                 onRematch={onRematch}
@@ -478,9 +488,9 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
               />
             ) : (
               <DefeatNotice
-                title="Perdiste la partida"
-                message={`${winnerNames} ${state.winnerSeats.length > 1 ? 'empataron con' : 'juntó'} ${bestCount} cartas.`}
-                continueLabel="Ver resultados"
+                title={t('robaito.defeatTitle')}
+                message={t(state.winnerSeats.length > 1 ? 'robaito.defeatTieMessage' : 'robaito.defeatMessage', { names: winnerNames, count: bestCount })}
+                continueLabel={t('robaito.seeResults')}
                 onRematch={onRematch}
                 onContinue={() => setEndNoticeDismissed(true)}
               />
@@ -493,7 +503,11 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
                 className="game-end-panel wood-panel my-auto max-h-[calc(100dvh_-_var(--sat)_-_var(--sab)_-_1rem)] w-full max-w-2xl space-y-1.5 overflow-y-auto p-2 text-center sm:space-y-2 sm:p-4"
               >
                 <h2 className="text-sm font-extrabold sm:text-xl">
-                  {game.tie ? `¡Empate entre ${winnerNames}!` : game.iWon ? '¡Ganaste la partida!' : `${winnerNames} ganó la partida`}
+                  {game.tie
+                    ? t('robaito.resultsTieTitle', { names: winnerNames })
+                    : game.iWon
+                      ? t('robaito.resultsWonTitle')
+                      : t('robaito.resultsWinnerTitle', { names: winnerNames })}
                 </h2>
                 <CompletionRow
                   show={(winReward?.completed.length ?? 0) + (winReward?.achievements.length ?? 0) > 0}
@@ -521,7 +535,7 @@ export default function RobaitoTable({ state, seat, onMove, onLeave, roomLabel, 
                   {resultFooter}
                   {onLeave && (
                     <button type="button" onClick={onLeave} className={PANEL_BUTTON_QUIET}>
-                      Salir
+                      {t('common.exit')}
                     </button>
                   )}
                 </div>

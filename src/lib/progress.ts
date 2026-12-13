@@ -28,6 +28,7 @@ import {
   TABLE_THEMES,
   type VisualPrefs,
 } from './visualPrefs';
+import { t } from '../i18n';
 
 const SYNC_KEY = 'cartas-dominicanas:progress-sync-v1';
 const ECONOMY_KEY = 'cartas-dominicanas:economy-v1';
@@ -163,7 +164,7 @@ export async function uploadProgress(force = false): Promise<'saved' | 'conflict
 /** Baja la foto de la nube (o null si nunca se respaldó). Lanza si no hay perfil o no hay conexión. */
 export async function downloadProgress(): Promise<CloudCopy> {
   const data = await callRaw<ProgressResponse>({ action: 'load_progress' });
-  if (data.kind !== 'progress') throw new Error('Respuesta inesperada del servidor.');
+  if (data.kind !== 'progress') throw new Error(t('options.unexpectedServerResponse'));
   // `data.economy` ya es la foto completa ({ economy, visualPrefs }).
   return {
     snapshot: data.economy === null ? null : asCloudSnapshot(data.economy),

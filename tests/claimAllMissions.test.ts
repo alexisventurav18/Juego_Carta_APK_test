@@ -15,6 +15,7 @@ import {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf-8');
+const profileStrings = read('src/i18n/strings/profile.ts');
 
 const FRIDAY = new Date(2026, 10, 20, 12, 0, 0); // viernes 20 nov 2026
 
@@ -89,11 +90,24 @@ describe('misiones: reclamar todo', () => {
 describe('misiones: botón Reclamar todo en el modal', () => {
   it('el modal combinado tiene el botón, muestra el total pendiente y se apaga sin nada que reclamar', () => {
     const modal = read('src/components/MissionsAchievementsModal.tsx');
-    assert.ok(modal.includes('Reclamar todo'), 'modal combinado: botón "Reclamar todo"');
+    assert.ok(modal.includes("t('profile.claimAll')"), 'modal combinado: botón "Reclamar todo" (profile.claimAll)');
+    assert.ok(
+      profileStrings.includes("'profile.claimAll': 'Reclamar todo'"),
+      'diccionario profile: profile.claimAll sigue diciendo "Reclamar todo"',
+    );
     assert.ok(modal.includes('claimAllMissionRewards()'), 'modal combinado: reclama con claimAllMissionRewards()');
     assert.ok(modal.includes('disabled={pending.count === 0}'), 'modal combinado: el botón se deshabilita sin pendientes');
     assert.ok(modal.includes('unclaimedRewards(economy.missions)'), 'modal combinado: el total viene de unclaimedRewards');
-    assert.ok(modal.includes('¡Reclamaste'), 'modal combinado: confirma el total ganado');
+    assert.ok(modal.includes("'profile.claimedMissionsOne'"), 'modal combinado: confirma el total ganado (profile.claimedMissionsOne)');
+    assert.ok(modal.includes("'profile.claimedMissionsMany'"), 'modal combinado: confirma el total ganado (profile.claimedMissionsMany)');
+    assert.ok(
+      profileStrings.includes("'profile.claimedMissionsOne': '¡Reclamaste {coins} monedas de {count} misión!'"),
+      'diccionario profile: la confirmación sigue diciendo "¡Reclamaste…" (una misión)',
+    );
+    assert.ok(
+      profileStrings.includes("'profile.claimedMissionsMany': '¡Reclamaste {coins} monedas de {count} misiones!'"),
+      'diccionario profile: la confirmación sigue diciendo "¡Reclamaste…" (varias misiones)',
+    );
     assert.ok(modal.includes("playSound('coin')"), 'modal combinado: al reclamar todo suena la moneda');
   });
 
@@ -117,7 +131,16 @@ describe('progreso: un solo modal con dos apartados (Misiones y Logros)', () => 
     assert.ok(modal.includes('claimAllAchievementRewards()'), 'modal combinado: pestaña Logros reclama logros');
     assert.ok(modal.includes('unclaimedRewards(economy.missions).count'), 'modal combinado: insignia de misiones pendientes');
     assert.ok(modal.includes('unclaimedAchievementRewards(economy.achievements)'), 'modal combinado: insignia de logros pendientes');
-    assert.ok(modal.includes('Racha diaria'), 'modal combinado: la racha sigue en el apartado Logros');
+    assert.ok(modal.includes("'profile.dailyStreakOne'"), 'modal combinado: la racha sigue en el apartado Logros (profile.dailyStreakOne)');
+    assert.ok(modal.includes("'profile.dailyStreakMany'"), 'modal combinado: la racha sigue en el apartado Logros (profile.dailyStreakMany)');
+    assert.ok(
+      profileStrings.includes("'profile.dailyStreakOne': 'Racha diaria: {days} día'"),
+      'diccionario profile: la racha sigue diciendo "Racha diaria" (un día)',
+    );
+    assert.ok(
+      profileStrings.includes("'profile.dailyStreakMany': 'Racha diaria: {days} días'"),
+      'diccionario profile: la racha sigue diciendo "Racha diaria" (varios días)',
+    );
     assert.ok(modal.includes('streakBonusForDay'), 'modal combinado: el extra de racha sigue calculado');
   });
 

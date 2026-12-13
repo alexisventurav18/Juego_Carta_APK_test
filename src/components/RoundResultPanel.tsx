@@ -1,6 +1,7 @@
 import { Trophy } from 'lucide-react';
 import type { ScoreLine } from '@/games/shared';
 import { PANEL_BUTTON } from './wood/styles';
+import { useT } from '../i18n';
 
 interface RoundResultPanelProps {
   title: string;
@@ -13,6 +14,7 @@ interface RoundResultPanelProps {
 }
 
 export default function RoundResultPanel({ title, lines, totals, teamNames, compact = false, onNextRound, waitingFor }: RoundResultPanelProps) {
+  const t = useT();
   return (
     <section className={`wood-panel space-y-3 p-4 sm:space-y-4 sm:p-6 ${compact ? 'round-result-panel-compact' : ''}`}>
       <div className="flex items-center gap-2">
@@ -29,7 +31,7 @@ export default function RoundResultPanel({ title, lines, totals, teamNames, comp
               </span>
             </div>
             <ul className="mt-2 space-y-1.5 text-sm leading-snug text-amber-100/80 sm:mt-3 sm:space-y-2 sm:text-base sm:leading-normal">
-              {lines[team].length === 0 && <li>Sin puntos esta ronda</li>}
+              {lines[team].length === 0 && <li>{t('results.noPointsThisRound')}</li>}
               {lines[team].map((line) => (
                 <li key={line.label} className="flex items-start justify-between gap-1.5">
                   <span className="min-w-0 flex-1">
@@ -54,12 +56,12 @@ export default function RoundResultPanel({ title, lines, totals, teamNames, comp
       {onNextRound && (
         <div className="flex justify-center">
           <button type="button" onClick={onNextRound} className={PANEL_BUTTON}>
-            Repartir cartas y continuar
+            {t('results.dealAndContinue')}
           </button>
         </div>
       )}
       {!onNextRound && waitingFor && (
-        <p className="text-center text-base text-amber-100/70">Esperando a {waitingFor} para repartir la siguiente ronda.</p>
+        <p className="text-center text-base text-amber-100/70">{t('results.waitingToDeal', { name: waitingFor })}</p>
       )}
     </section>
   );

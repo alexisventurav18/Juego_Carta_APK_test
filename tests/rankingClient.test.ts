@@ -9,6 +9,12 @@ import { formatCountdown, prizeForPlace, RANKING_TABS, TOURNAMENT_PRIZES } from 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf-8');
 
+// Tras la i18n, el texto español vive en el diccionario y el componente usa
+// la clave: se afirman ambas cosas (clave en el fuente + texto exacto).
+const social = read('src/i18n/strings/social.ts');
+const menu = read('src/i18n/strings/menu.ts');
+const common = read('src/i18n/strings/common.ts');
+
 /**
  * Ranking (cliente): las llamadas al servidor usan los nombres y formas del
  * contrato, el modal tiene pestañas por modo y reclamo de temporada, y el
@@ -47,8 +53,16 @@ describe('ranking (cliente): llamadas al servidor', () => {
 
   it('el modal destaca mi fila y ofrece reclamar el premio de temporada', () => {
     const modal = read('src/components/RankingModal.tsx');
-    assert.ok(modal.includes('Tú'), 'RankingModal: mi fila lleva la marca "Tú"');
-    assert.ok(modal.includes('Reclamar premio de temporada'), 'RankingModal: botón de reclamo de temporada');
+    assert.ok(modal.includes("t('common.you')"), 'RankingModal: mi fila lleva la marca "Tú" (clave common.you)');
+    assert.ok(common.includes("'common.you': 'Tú'"), 'diccionario common: "Tú" sigue en español (common.you)');
+    assert.ok(
+      modal.includes("t('social.claimSeasonPrize')"),
+      'RankingModal: botón de reclamo de temporada (clave social.claimSeasonPrize)',
+    );
+    assert.ok(
+      social.includes("'social.claimSeasonPrize': 'Reclamar premio de temporada'"),
+      'diccionario social: "Reclamar premio de temporada" sigue en español (social.claimSeasonPrize)',
+    );
     assert.ok(modal.includes('seasonClaim()'), 'RankingModal: el reclamo llama a seasonClaim()');
     assert.ok(modal.includes("claimPrize(`season:"), 'RankingModal: el premio se suma con clave de temporada');
     assert.ok(modal.includes("playSound('coin')"), 'RankingModal: al reclamar suena la moneda');
@@ -92,8 +106,13 @@ describe('premios: una sola vez por respuesta del servidor', () => {
 describe('ranking (cliente): botón en el menú', () => {
   it('el menú tiene un botón Ranking con trofeo y abre el modal', () => {
     const lobby = read('src/components/Lobby.tsx');
-    assert.ok(lobby.includes('Ranking'), 'Lobby: botón Ranking');
-    assert.ok(lobby.includes('aria-label="Ranking de la temporada"'), 'Lobby: el botón Ranking tiene su etiqueta');
+    assert.ok(lobby.includes("t('common.ranking')"), 'Lobby: botón Ranking (clave common.ranking)');
+    assert.ok(common.includes("'common.ranking': 'Ranking'"), 'diccionario common: "Ranking" sigue en español (common.ranking)');
+    assert.ok(lobby.includes("aria-label={t('menu.rankingAria')}"), 'Lobby: el botón Ranking tiene su etiqueta (clave menu.rankingAria)');
+    assert.ok(
+      menu.includes("'menu.rankingAria': 'Ranking de la temporada'"),
+      'diccionario menu: "Ranking de la temporada" sigue en español (menu.rankingAria)',
+    );
     assert.ok(lobby.includes('<RankingModal onClose={() => setRankingOpen(false)} />'), 'Lobby: abre RankingModal');
     assert.ok(lobby.includes('import RankingModal from'), 'Lobby: importa RankingModal');
   });

@@ -2,7 +2,10 @@
  * Aviso para girar el teléfono: El Cagao se juega en horizontal. Solo se ve en pantallas angostas en
  * vertical (la regla es de CSS, así no hay parpadeo ni hace falta JavaScript).
  */
+import { useT } from '../../i18n';
+
 export default function OrientationGuard() {
+  const t = useT();
   return (
     <div
       role="alert"
@@ -13,11 +16,8 @@ export default function OrientationGuard() {
         <path d="M29 46H35" />
         <path d="M50 24C56 28 56 38 50 42M50 42L47 37M50 42L55 40" />
       </svg>
-      <h2 className="text-2xl font-extrabold tracking-tight">Gira tu dispositivo</h2>
-      <p className="max-w-xs text-sm text-amber-100/85">
-        El Cagao se juega en horizontal: así caben la mesa, los rivales y tus cartas. Pon el teléfono de lado
-        para seguir jugando.
-      </p>
+      <h2 className="text-2xl font-extrabold tracking-tight">{t('menu.rotateDevice')}</h2>
+      <p className="max-w-xs text-sm text-amber-100/85">{t('menu.rotateBodyCagao')}</p>
     </div>
   );
 }

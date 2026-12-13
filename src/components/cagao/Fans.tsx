@@ -3,6 +3,7 @@ import { fanMargin, fanPose } from './fanLayout';
 import { DRAG_THRESHOLD, resolveActivation, resolveIndexActivation, wantsDrag } from './fanTouch';
 import PlayingCard from './PlayingCard';
 import type { Card, Point } from './types';
+import { useT } from '../../i18n';
 
 const LIFT = 'translate3d(0,-18px,0) scale(1.06)';
 const LIFT_TWIN = 'translate3d(0,-9px,0) scale(1.03)';
@@ -79,7 +80,7 @@ export function HandFan({
   disabledIds,
   twinOf,
   highlightId = null,
-  highlightLabel = 'Recién robada',
+  highlightLabel,
   interactive,
   canDrag,
   dropRef,
@@ -89,6 +90,7 @@ export function HandFan({
   onDraggingChange,
   containerRef,
 }: HandFanProps) {
+  const t = useT();
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   /** Carta que se está pulsando: su zona de toque sube por encima de las vecinas mientras el gesto siga
@@ -254,7 +256,7 @@ export function HandFan({
               role="button"
               tabIndex={0}
               aria-pressed={selected}
-              aria-label={`${marked ? 'Bajar el par con ' : ''}carta ${i + 1} de ${n}`}
+              aria-label={t(marked ? 'cagao.handCardPair' : 'cagao.handCard', { index: i + 1, total: n })}
               className="pointer-events-auto absolute inset-0 cursor-pointer rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300"
               style={{ ...poseStyle, zIndex: pressId === card.id ? 5000 : 1000 + i }}
               onKeyDown={(e) => onKeyDown(e, card)}
@@ -279,7 +281,7 @@ export function HandFan({
                     <PlayingCard card={card} heightVar={heightVar} plain={plain} />
                     {highlightId === card.id && (
                       <span className="pointer-events-none absolute -top-3 right-0 z-20 whitespace-nowrap rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold leading-none text-stone-900 shadow">
-                        {highlightLabel}
+                        {highlightLabel ?? t('cagao.justStolen')}
                       </span>
                     )}
                   </div>
@@ -314,6 +316,7 @@ interface OpponentFanProps {
  * deslizamiento de verdad jala la carta que quedó bajo el dedo.
  */
 export function OpponentFan({ count, heightVar, avail, rotation, active, label, onPick, containerRef }: OpponentFanProps) {
+  const t = useT();
   const [hover, setHover] = useState<number | null>(null);
   /** Carta que se está pulsando: su zona de toque sube por encima de las vecinas mientras el gesto siga
       siendo un toque (así el dedo no "pierde" la carta al derivar unos píxeles); al deslizar o soltar, baja. */
@@ -399,7 +402,7 @@ export function OpponentFan({ count, heightVar, avail, rotation, active, label, 
               type="button"
               tabIndex={active ? 0 : -1}
               data-opp-index={i}
-              aria-label={`Jalar la carta ${i + 1} de ${count} de ${label}`}
+              aria-label={t('cagao.pullCard', { index: i + 1, total: count, name: label })}
               onClick={(e) => {
                 // El clic de teclado (detail 0) también jala; el ratón y el dedo ya lo hacen al soltar.
                 if (active && e.detail === 0) onPick(i);

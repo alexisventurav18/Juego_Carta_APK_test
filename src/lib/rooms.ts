@@ -1,10 +1,12 @@
 import type { GameState } from '@/games';
 import type { GameId, Player } from '@/games/shared';
-import { serverErrorMessage } from './functionsError';
+import { matchesServerMessage, serverErrorMessage } from './functionsError';
+import type { TranslationKey } from '../i18n';
 import { getPlayerId, getPlayerKey, getShareablePhotoUrl } from './identity';
 import { isValidChatPayload, ROOM_CHAT_EVENT, type RoomChatMessage } from './roomChat';
 import { isValidRematchInvite, ROOM_REMATCH_INVITE_EVENT, type RematchInvite } from './roomRematch';
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from './supabase';
+import { t } from '../i18n';
 
 export type RoomStatus = 'waiting' | 'playing';
 
@@ -26,8 +28,9 @@ export interface RoomRow {
 export type RoomConnectionStatus = 'connecting' | 'connected' | 'offline';
 
 const FUNCTION_NAME = 'rooms';
-const SERVER_UNREACHABLE =
-  'No se pudo contactar con el servidor de partidas. Revisa tu conexión e inténtalo de nuevo.';
+// Error que crea el cliente (no viene del servidor): se traduce al lanzarlo,
+// nunca en una constante de módulo, para que valga el idioma del momento.
+const serverUnreachable = () => t('room.serverUnreachable');
 
 interface ServerResponse {
   ok: boolean;
@@ -71,15 +74,18 @@ export async function callWithRepair<T>(attempt: () => Promise<T>, repair: () =>
  * `readAuth` rechaza el formato; `authenticateProfile` y `checkProfileKey`
  * rechazan el hash; `authenticate` (salas) rechaza la clave de la sala.
  */
-const IDENTITY_ERRORS = new Set([
-  'Clave de jugador no válida.',
-  'No pudimos verificar tu identidad.',
-  'Ese jugador ya existe con otra clave.',
-  'No estás en esta sala.',
-]);
+// Claves de los errores del servidor que significan identidad rotada. La
+// comparación casa el mensaje en español o ya traducido (matchesServerMessage):
+// comparar contra el literal en español se rompería con la interfaz en inglés.
+const IDENTITY_ERROR_KEYS: TranslationKey[] = [
+  'server.playerKeyInvalid',
+  'server.identityCheckFailed',
+  'server.playerExistsOtherKey',
+  'server.notInRoom',
+];
 
 export function isIdentityError(message: string): boolean {
-  return IDENTITY_ERRORS.has(message);
+  return IDENTITY_ERROR_KEYS.some((key) => matchesServerMessage(message, key));
 }
 
 /** Restaura la identidad desde la cuenta (si hay sesión); false si no se pudo, sin lanzar. */
@@ -106,10 +112,10 @@ export async function callRawDirect<T>(body: Record<string, unknown>): Promise<T
     // El servidor suele explicar el rechazo (sala llena, sala inexistente...): se
     // muestra ese mensaje y solo se usa el genérico de "sin conexión" si no hay
     // ninguno (p. ej. fallo de red).
-    throw new Error((await serverErrorMessage(error)) ?? SERVER_UNREACHABLE);
+    throw new Error((await serverErrorMessage(error)) ?? serverUnreachable());
   }
   const response = data as (T & { ok?: boolean; error?: string; data?: T }) | null;
-  if (!response?.ok) throw new Error(response?.error ?? 'Respuesta inesperada del servidor.');
+  if (!response?.ok) throw new Error(response?.error ?? t('room.unexpectedResponse'));
   // Las acciones de datos (ranking, amigos, torneo, premios) vienen envueltas
   // en { ok, data }: quien llama espera la carga pelada, no el sobre. Si se
   // devolviera el sobre, el modal leería data.friends sobre undefined y la
@@ -121,7 +127,7 @@ export async function callRawDirect<T>(body: Record<string, unknown>): Promise<T
 /** Todas las operaciones pasan por la Edge Function: el navegador no lee ni escribe las partidas directamente. */
 async function call(body: Record<string, unknown>): Promise<RoomRow> {
   const response = await callRaw<ServerResponse>(body);
-  if (!response.room) throw new Error('Respuesta inesperada del servidor.');
+  if (!response.room) throw new Error(t('room.unexpectedResponse'));
   return response.room;
 }
 
@@ -386,13 +392,13 @@ function normalizeFriendsList(list: FriendsListData): FriendsListData {
       const rawInRoom = (friend as unknown as Record<string, unknown>).inRoom;
       return {
         ...friend,
-        name: friend.name || 'Jugador',
+        name: friend.name || t('common.player'),
         online: friend.online === true,
         inRoom: rawInRoom === true || typeof rawInRoom === 'string',
       };
     }),
-    pendingIn: requests(list?.pendingIn).map((request) => ({ ...request, name: request.name || 'Jugador' })),
-    pendingOut: requests(list?.pendingOut).map((request) => ({ ...request, name: request.name || 'Jugador' })),
+    pendingIn: requests(list?.pendingIn).map((request) => ({ ...request, name: request.name || t('common.player') })),
+    pendingOut: requests(list?.pendingOut).map((request) => ({ ...request, name: request.name || t('common.player') })),
     invites: (Array.isArray(list?.invites) ? list.invites : []).filter(
       (invite): invite is FriendInvite =>
         !!invite && typeof invite.code === 'string' && typeof invite.fromName === 'string',

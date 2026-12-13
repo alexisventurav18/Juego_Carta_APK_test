@@ -82,6 +82,9 @@ describe('aviso de conexión con retardo (connectionAlert)', () => {
 
 describe('RoomView: el retardo llega a los dos avisos', () => {
   const roomView = read('src/components/RoomView.tsx');
+  // Los textos de la interfaz viven ahora en el diccionario i18n: se comprueba
+  // que el componente usa la clave y que el español sigue siendo el de siempre.
+  const roomStrings = read('src/i18n/strings/room.ts');
 
   it('usa el retardo con limpieza al cambiar de estado o al desmontar, antes de los retornos tempranos', () => {
     assert.ok(roomView.includes('createConnectionAlert()'), 'RoomView: crea el retardo de conexión');
@@ -114,7 +117,8 @@ describe('RoomView: el retardo llega a los dos avisos', () => {
     assert.ok(!roomView.includes('invisible ml-2'), 'RoomView: ya no queda el span invisible que ensanchaba el banner');
     assert.ok(roomView.includes('room-waiting-connection mx-auto mb-1 flex w-fit'), 'RoomView: la banda es una píldora centrada de su ancho');
     assert.ok(roomView.includes('rounded-full px-2.5 py-0.5'), 'RoomView: la banda es fina (poco padding, texto pequeño)');
-    assert.ok(roomView.includes('Conectado al servidor'), 'RoomView: la banda sigue visible y legible al conectar');
+    assert.ok(roomView.includes("t('room.connected')"), 'RoomView: la banda sigue visible y legible al conectar');
+    assert.ok(roomStrings.includes("'room.connected': 'Conectado al servidor'"), 'RoomView: la banda sigue diciendo «Conectado al servidor» en español');
   });
 
   it('TableNotices (las 4 mesas) solo avisa sin conexión o conectando', () => {

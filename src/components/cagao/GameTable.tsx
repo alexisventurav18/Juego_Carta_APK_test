@@ -21,6 +21,7 @@ import { HandFan } from './Fans';
 import PlayerSeat, { SeatPlaque } from './PlayerSeat';
 import PlayingCard from './PlayingCard';
 import type { Card } from './types';
+import { useT } from '../../i18n';
 
 export interface GameTableProps {
   state: CagaoState;
@@ -65,6 +66,7 @@ export default function GameTable({
   onRematch,
   onDealingChange,
 }: GameTableProps) {
+  const t = useT();
   const game = useElCagaoGame({ state, seat, onMove });
   const { event } = game;
   const winReward = useWinReward(state, seat);
@@ -89,7 +91,7 @@ export default function GameTable({
   const lastEventSeq = useRef(event?.seq ?? 0);
   const lastPairCount = useRef(state.pairs.length);
 
-  const names = state.players.map((p, s) => (s === seat ? 'Tú' : p.name));
+  const names = state.players.map((p, s) => (s === seat ? t('common.you') : p.name));
   const loserName = state.loserSeat !== null ? state.players[state.loserSeat].name : '';
 
   // Cada robo: una carta boca abajo vuela del rival a quien la jaló; si hace par, el par va a la pila.
@@ -188,22 +190,22 @@ export default function GameTable({
 
   const hint = (() => {
     if (deal.dealing) {
-      if (deal.shuffling) return 'Barajando el mazo...';
-      if (deal.dealingTo !== null) return `Repartiendo a ${names[deal.dealingTo]}...`;
-      return 'Repartiendo las cartas...';
+      if (deal.shuffling) return t('cagao.hintShuffling');
+      if (deal.dealingTo !== null) return t('cagao.hintDealingTo', { name: names[deal.dealingTo] });
+      return t('cagao.hintDealing');
     }
     if (game.pairing) {
-      if (game.pairableIds.size > 0) return 'Baja tus pares: toca una carta con pareja o arrástrala a la mesa.';
-      return '¡Listo! Esperando a que los demás bajen sus pares...';
+      if (game.pairableIds.size > 0) return t('cagao.hintLayPairs');
+      return t('cagao.hintWaitingPairs');
     }
     if (!game.playing) return '';
-    if (game.iAmOut) return '¡Te salvaste! Mira cómo termina la partida.';
-    if (myTurn) return 'Tu turno: elige a quién robarle una carta. ¡A ciegas!';
-    if (game.stealableSeats.includes(seat)) return `${names[state.turn]} está eligiendo a quién robarle...`;
-    return `${names[state.turn]} está robando una carta...`;
+    if (game.iAmOut) return t('cagao.hintYouAreSafe');
+    if (myTurn) return t('cagao.hintYourTurnSteal');
+    if (game.stealableSeats.includes(seat)) return t('cagao.hintChoosingWho', { name: names[state.turn] });
+    return t('cagao.hintStealingCard', { name: names[state.turn] });
   })();
 
-  const turnLabel = deal.dealing ? 'Reparto' : game.gameOver ? 'Fin' : game.pairing ? 'Bajando pares' : myTurn ? 'Tu turno' : names[state.turn];
+  const turnLabel = deal.dealing ? t('cagao.turnDealing') : game.gameOver ? t('cagao.turnEnd') : game.pairing ? t('cagao.turnLayingPairs') : myTurn ? t('cagao.yourTurn') : names[state.turn];
   // Aviso persistente mientras tengas el A♠: si te quedas con él al final, pierdes.
   const hasCagao = game.playing && !game.iAmOut && game.hand.some((card) => card.id === CAGAO_CARD_ID);
   const lastPairs = state.pairs.slice(-4);
@@ -241,7 +243,7 @@ export default function GameTable({
           <button
             type="button"
             onClick={() => setPairsOpen(true)}
-            aria-label={`Pares bajados: ${state.pairs.length}`}
+            aria-label={t('cagao.pairsLaidDownCount', { count: state.pairs.length })}
             className={`${CORNER_CHIP} w-[4.5rem] justify-center`}
           >
             <Layers className="h-4 w-4" aria-hidden />
@@ -271,16 +273,17 @@ export default function GameTable({
               <span>
                 {event.pair
                   ? event.by === seat
-                    ? `Robaste a ${names[event.from]} y bajaste par de ${rankLabel(event.pair[0])}.`
+                    ? t('cagao.eventYouStolePair', { name: names[event.from], rank: rankLabel(event.pair[0]) })
                     : event.from === seat
-                      ? `${names[event.by]} te robó y bajó par de ${rankLabel(event.pair[0])}.`
-                      : `${names[event.by]} bajó par de ${rankLabel(event.pair[0])}.`
+                      ? t('cagao.eventStoleFromYouPair', { name: names[event.by], rank: rankLabel(event.pair[0]) })
+                      : t('cagao.eventLaidPair', { name: names[event.by], rank: rankLabel(event.pair[0]) })
                   : event.by === seat
-                    ? `Le robaste una carta a ${names[event.from]}.`
+                    ? t('cagao.eventYouStoleCard', { name: names[event.from] })
                     : event.from === seat
-                      ? `${names[event.by]} te robó una carta.`
-                      : `${names[event.by]} le robó una carta a ${names[event.from]}.`}
-                {event.outSeats.length > 0 && ` ${event.outSeats.map((s) => names[s]).join(' y ')} se salvó.`}
+                      ? t('cagao.eventStoleCardFromYou', { name: names[event.by] })
+                      : t('cagao.eventStoleCardFrom', { name: names[event.by], other: names[event.from] })}
+                {event.outSeats.length > 0 &&
+                  t('cagao.eventGotOut', { names: event.outSeats.map((s) => names[s]).join(t('cagao.and')) })}
               </span>
             </div>
           )}
@@ -336,7 +339,7 @@ export default function GameTable({
                 key={deal.shuffling ? deal.shuffleFrame : 'reparto'}
                 className={`relative block ${deal.shuffling ? 'card-wiggle' : ''}`}
                 role="img"
-                aria-label="Barajando y repartiendo las cartas"
+                aria-label={t('cagao.shufflingDealingAria')}
               >
                 <span className="absolute inset-0 translate-x-[3px] -translate-y-[3px]">
                   <PlayingCard faceDown heightVar="--ph" />
@@ -367,7 +370,7 @@ export default function GameTable({
         game.iAmOut ? (
           <p className="flex items-center gap-2 pb-6 text-sm font-bold text-emerald-200">
             <Check className="h-4 w-4" aria-hidden />
-            Sin cartas: ¡te salvaste!
+            {t('cagao.noCardsSafe')}
           </p>
         ) : (
           <div className="flex min-w-0 flex-col items-center gap-1">
@@ -376,7 +379,7 @@ export default function GameTable({
                 role="alert"
                 className="canta-pulse pointer-events-none z-30 whitespace-nowrap rounded-full bg-rose-600 px-3 py-1 text-[13px] font-bold text-white shadow-lg"
               >
-                ¡Tienes el A♠! Si te quedas con él, pierdes
+                {t('cagao.hasAceWarning')}
               </p>
             )}
             <HandFan
@@ -411,7 +414,7 @@ export default function GameTable({
               data-gp-action="primary"
               className="cagao-side-btn min-h-[44px] w-full touch-manipulation rounded-lg bg-gradient-to-b from-amber-300 to-amber-500 px-2 py-2 text-[11px] font-extrabold leading-tight text-stone-900 shadow ring-1 ring-amber-100/60 transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 sm:text-xs"
             >
-              Bajar todos los pares
+              {t('cagao.layAllPairs')}
             </button>
           )}
           <button
@@ -422,7 +425,7 @@ export default function GameTable({
             className="cagao-side-btn flex min-h-[44px] w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg bg-black/45 px-2 py-2 text-[11px] font-bold text-amber-50 ring-1 ring-amber-200/40 transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 sm:text-xs"
           >
             <Shuffle className="h-3.5 w-3.5" aria-hidden />
-            Mezclar mano
+            {t('cagao.shuffleHand')}
           </button>
         </>
       }
@@ -435,17 +438,17 @@ export default function GameTable({
         !endNoticeDismissed &&
         (game.iLost ? (
           <DefeatNotice
-            title="¡Eres El Cagao!"
-            message="Te quedaste con el A♠ y no pudiste emparejarlo. ¡Pide la revancha!"
-            continueLabel="Continuar"
+            title={t('cagao.defeatTitle')}
+            message={t('cagao.defeatMessage')}
+            continueLabel={t('common.continue')}
             onRematch={onRematch}
             onContinue={() => setEndNoticeDismissed(true)}
           />
         ) : (
           <VictoryCelebration
-            title="¡TE SALVASTE!"
-            message={`${loserName} se quedó con El Cagao.`}
-            continueLabel="Continuar"
+            title={t('cagao.victoryTitle')}
+            message={t('cagao.victoryMessage', { name: loserName })}
+            continueLabel={t('common.continue')}
             rewardCoins={game.iLost ? null : (winReward?.coins ?? null)}
             xpGain={game.iLost ? null : (winReward?.xpGain ?? null)}
             onRematch={onRematch}
@@ -457,7 +460,7 @@ export default function GameTable({
         <div className="fixed inset-0 z-40 flex justify-center overflow-y-auto bg-black/55 p-2 sm:p-3">
           <div className="game-end-panel my-auto max-h-full w-full max-w-2xl space-y-1.5 overflow-y-auto rounded-2xl bg-[#3a2010] p-2.5 text-center ring-2 ring-amber-300/50 sm:space-y-2 sm:p-4">
             <h2 className="text-base font-extrabold sm:text-xl">
-              {game.iLost ? '¡Te quedaste con El Cagao!' : `${loserName} se quedó con El Cagao`}
+              {game.iLost ? t('cagao.endTitleYou') : t('cagao.endTitleOther', { name: loserName })}
             </h2>
             <CompletionRow
               show={(winReward?.completed.length ?? 0) + (winReward?.achievements.length ?? 0) > 0}
@@ -469,7 +472,7 @@ export default function GameTable({
                   <span className="min-w-0 flex-1 truncate font-semibold">{names[s]}</span>
                   <span className="flex shrink-0 items-center gap-1 text-emerald-200">
                     <Check className="h-3 w-3" aria-hidden />
-                    Se salvó
+                    {t('cagao.gotOut')}
                   </span>
                 </div>
               ))}
@@ -497,7 +500,7 @@ export default function GameTable({
                   onClick={onLeave}
                   className="min-h-[44px] rounded-lg bg-stone-200 px-6 py-2 text-xs font-bold text-stone-900 active:scale-95 sm:text-sm"
                 >
-                  Salir
+                  {t('common.exit')}
                 </button>
               )}
             </div>
@@ -509,19 +512,19 @@ export default function GameTable({
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 p-3" onClick={() => setPairsOpen(false)}>
           <div
             role="dialog"
-            aria-label="Pares bajados"
+            aria-label={t('cagao.pairsLaidDown')}
             className="max-h-full w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 text-stone-900"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-semibold">Pares bajados: {state.pairs.length}</h2>
+                <h2 className="text-sm font-semibold">{t('cagao.pairsLaidDownCount', { count: state.pairs.length })}</h2>
                 {roomLabel && <p className="text-xs text-stone-500">{roomLabel}</p>}
               </div>
               <button
                 type="button"
                 onClick={() => setPairsOpen(false)}
-                aria-label="Cerrar"
+                aria-label={t('common.close')}
                 className="grid h-10 w-10 place-items-center rounded-lg bg-stone-100 text-stone-700 active:scale-95"
               >
                 <X className="h-4 w-4" />
@@ -533,7 +536,7 @@ export default function GameTable({
                 return (
                   <div key={player.id}>
                     <p className="mb-1 text-xs font-semibold text-stone-700">
-                      {names[s]} · {mine.length} {mine.length === 1 ? 'par' : 'pares'}
+                      {t(mine.length === 1 ? 'cagao.pairsOfPlayerOne' : 'cagao.pairsOfPlayerMany', { name: names[s], count: mine.length })}
                     </p>
                     <div style={{ '--sh': 'clamp(40px, 12dvh, 64px)' } as CSSProperties} className="flex flex-wrap gap-x-3 gap-y-1.5">
                       {mine.map((p) => (

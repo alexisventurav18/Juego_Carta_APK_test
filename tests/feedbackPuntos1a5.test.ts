@@ -21,6 +21,8 @@ import { describe, it } from 'node:test';
 const wheel = readFileSync('src/components/DailyWheel.tsx', 'utf8');
 const lobby = readFileSync('src/components/Lobby.tsx', 'utf8');
 const modal = readFileSync('src/components/MissionsAchievementsModal.tsx', 'utf8');
+const menuStrings = readFileSync('src/i18n/strings/menu.ts', 'utf8');
+const profileStrings = readFileSync('src/i18n/strings/profile.ts', 'utf8');
 
 describe('punto 1: la rueda diaria cabe sin scroll en horizontal corto', () => {
   it('la rueda se ata a la altura disponible en pantallas cortas (34dvh)', () => {
@@ -59,16 +61,28 @@ describe('punto 1: la rueda diaria cabe sin scroll en horizontal corto', () => {
 
 describe('punto 2: la leyenda de bots no encoge las tarjetas de modo', () => {
   it('el texto de Casino es corto y cabe en una línea', () => {
-    assert.ok(lobby.includes("'2 contra 2 por equipos'"), 'Lobby: Casino 2v2 dice "2 contra 2 por equipos"');
-    assert.ok(lobby.includes("'Uno contra uno'"), 'Lobby: Casino 1v1 dice "Uno contra uno"');
+    assert.ok(lobby.includes("t('menu.botCaptionTeams')"), 'Lobby: Casino 2v2 usa menu.botCaptionTeams');
+    assert.ok(
+      menuStrings.includes("'menu.botCaptionTeams': '2 contra 2 por equipos'"),
+      'diccionario menu: Casino 2v2 sigue diciendo "2 contra 2 por equipos"',
+    );
+    assert.ok(lobby.includes("t('menu.botCaptionOneOnOne')"), 'Lobby: Casino 1v1 usa menu.botCaptionOneOnOne');
+    assert.ok(
+      menuStrings.includes("'menu.botCaptionOneOnOne': 'Uno contra uno'"),
+      'diccionario menu: Casino 1v1 sigue diciendo "Uno contra uno"',
+    );
     assert.ok(
       !lobby.includes('Dos equipos de dos: tú y un bot contra dos bots.'),
       'Lobby: ya no está la leyenda larga de Casino',
     );
+    assert.ok(
+      !menuStrings.includes('Dos equipos de dos: tú y un bot contra dos bots.'),
+      'diccionario menu: ya no está la leyenda larga de Casino',
+    );
   });
 
   it('la leyenda sigue truncándose a dos líneas como red de seguridad', () => {
-    const at = lobby.indexOf('{botCaption(game, bots)}');
+    const at = lobby.indexOf('{botCaption(game, bots, t)}');
     assert.ok(at > 0, 'Lobby: la leyenda se sigue renderizando');
     const span = lobby.slice(lobby.lastIndexOf('<span', at), at);
     assert.ok(span.includes('line-clamp-2'), 'Lobby: la leyenda lleva line-clamp-2');
@@ -84,23 +98,47 @@ describe('punto 3: la parte superior del modal combinado es compacta', () => {
 
   it('los resúmenes son cortos y no repiten el conteo largo', () => {
     assert.ok(
-      modal.includes('Completa misiones jugando y reclama monedas para la Tienda.'),
-      'modal: resumen de misiones corto',
+      modal.includes("t('profile.missionsIntro')"),
+      'modal: resumen de misiones corto (profile.missionsIntro)',
     );
     assert.ok(
-      modal.includes('Desbloquea logros jugando; cada uno se cobra una sola vez.'),
-      'modal: resumen de logros corto',
+      profileStrings.includes(
+        "'profile.missionsIntro': 'Completa misiones jugando y reclama monedas para la Tienda.'",
+      ),
+      'diccionario profile: el resumen de misiones sigue siendo el corto',
+    );
+    assert.ok(
+      modal.includes("t('profile.achievementsIntro')"),
+      'modal: resumen de logros corto (profile.achievementsIntro)',
+    );
+    assert.ok(
+      profileStrings.includes(
+        "'profile.achievementsIntro': 'Desbloquea logros jugando; cada uno se cobra una sola vez.'",
+      ),
+      'diccionario profile: el resumen de logros sigue siendo el corto',
     );
     assert.ok(
       !modal.includes('El progreso se guarda en este dispositivo.'),
       'modal: ya no está la frase larga del resumen de misiones',
     );
     assert.ok(
+      !profileStrings.includes('El progreso se guarda en este dispositivo.'),
+      'diccionario profile: ya no está la frase larga del resumen de misiones',
+    );
+    assert.ok(
       !modal.includes('Gana partidas, sube de nivel y gira la rueda cada día'),
       'modal: ya no está el resumen largo de logros',
     );
+    assert.ok(
+      !profileStrings.includes('Gana partidas, sube de nivel y gira la rueda cada día'),
+      'diccionario profile: ya no está el resumen largo de logros',
+    );
     assert.ok(!modal.includes('monedas (${pending.count}'), 'modal: el botón no repite el conteo largo (el toast de confirmación tras reclamar sí lo conserva)');
-    assert.ok(modal.includes('Reclamar todo'), 'modal: el botón Reclamar todo sigue existiendo');
+    assert.ok(modal.includes("t('profile.claimAll')"), 'modal: el botón Reclamar todo sigue existiendo (profile.claimAll)');
+    assert.ok(
+      profileStrings.includes("'profile.claimAll': 'Reclamar todo'"),
+      'diccionario profile: profile.claimAll sigue diciendo "Reclamar todo"',
+    );
   });
 
   it('los resúmenes se ocultan en horizontal corto para dar sitio a la lista', () => {
@@ -120,8 +158,21 @@ describe('punto 4: la tarjeta de racha es compacta y la lista de logros hace scr
     assert.ok(streak.includes('h-5 w-5'), 'racha: icono de 20 px (antes 24 px)');
     assert.ok(!streak.includes('h-6 w-6'), 'racha: ya no hay icono de 24 px');
     assert.ok(streak.includes('line-clamp-1'), 'racha: descripción en una sola línea');
-    assert.ok(streak.includes('Racha diaria'), 'racha: el título sigue diciendo "Racha diaria"');
+    assert.ok(streak.includes("'profile.dailyStreakOne'"), 'racha: el título usa profile.dailyStreakOne');
+    assert.ok(streak.includes("'profile.dailyStreakMany'"), 'racha: el título usa profile.dailyStreakMany');
+    assert.ok(
+      profileStrings.includes("'profile.dailyStreakOne': 'Racha diaria: {days} día'"),
+      'diccionario profile: el título sigue diciendo "Racha diaria" (un día)',
+    );
+    assert.ok(
+      profileStrings.includes("'profile.dailyStreakMany': 'Racha diaria: {days} días'"),
+      'diccionario profile: el título sigue diciendo "Racha diaria" (varios días)',
+    );
     assert.ok(!streak.includes('Si giras la rueda mañana'), 'racha: ya no está la descripción larga');
+    assert.ok(
+      !profileStrings.includes('Si giras la rueda mañana'),
+      'diccionario profile: ya no está la descripción larga de la racha',
+    );
   });
 
   it('el panel tiene altura fija, así la lista flex-1 tiene contra qué desplazarse', () => {
@@ -147,8 +198,12 @@ describe('punto 5: Ranking ya no usa el mismo icono que Logros', () => {
   });
 
   it('el botón Ranking usa Medal y el botón Logros sigue con Trophy', () => {
-    const rankingAt = lobby.indexOf('aria-label="Ranking de la temporada"');
-    assert.ok(rankingAt > 0, 'Lobby: existe el botón Ranking');
+    const rankingAt = lobby.indexOf("aria-label={t('menu.rankingAria')}");
+    assert.ok(rankingAt > 0, 'Lobby: existe el botón Ranking (menu.rankingAria)');
+    assert.ok(
+      menuStrings.includes("'menu.rankingAria': 'Ranking de la temporada'"),
+      'diccionario menu: menu.rankingAria sigue diciendo "Ranking de la temporada"',
+    );
     const rankingBtn = lobby.slice(lobby.lastIndexOf('<button', rankingAt), lobby.indexOf('</button>', rankingAt));
     assert.ok(rankingBtn.includes('<Medal'), 'Ranking: usa el icono Medal');
     assert.ok(!rankingBtn.includes('<Trophy'), 'Ranking: ya no usa Trophy');

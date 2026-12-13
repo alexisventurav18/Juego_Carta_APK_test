@@ -7,6 +7,11 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf-8');
 
+// Tras la i18n, el texto español vive en el diccionario y el componente usa
+// la clave: se afirman ambas cosas (clave en el fuente + texto exacto).
+const social = read('src/i18n/strings/social.ts');
+const common = read('src/i18n/strings/common.ts');
+
 /**
  * Invitar a un amigo eligiendo el modo (punto 6b): el cliente pasa el juego
  * elegido a `invite_friend` y el modal ofrece los 4 modos por amigo.
@@ -89,16 +94,30 @@ describe('FriendsModal: búsqueda arriba y selector de modo al invitar', () => {
   const modal = read('src/components/FriendsModal.tsx');
 
   it('la búsqueda es la primera sección del modal, antes que invitaciones y solicitudes', () => {
-    const searchAt = modal.indexOf('Buscar amigos');
-    assert.ok(searchAt > 0, 'FriendsModal: existe la sección Buscar amigos');
-    for (const section of ['Invitaciones a salas', 'Solicitudes entrantes', 'Solicitudes enviadas', 'Mis amigos']) {
-      const at = modal.indexOf(section);
-      assert.ok(at > searchAt, `FriendsModal: "Buscar amigos" va antes que "${section}"`);
+    const searchAt = modal.indexOf("t('social.searchFriends')");
+    assert.ok(searchAt > 0, 'FriendsModal: existe la sección Buscar amigos (clave social.searchFriends)');
+    assert.ok(
+      social.includes("'social.searchFriends': 'Buscar amigos'"),
+      'diccionario social: "Buscar amigos" sigue en español (social.searchFriends)',
+    );
+    for (const [key, section] of [
+      ['social.roomInvitations', 'Invitaciones a salas'],
+      ['social.incomingRequests', 'Solicitudes entrantes'],
+      ['social.sentRequests', 'Solicitudes enviadas'],
+      ['social.myFriends', 'Mis amigos'],
+    ] as const) {
+      const at = modal.indexOf(`t('${key}')`);
+      assert.ok(at > searchAt, `FriendsModal: "Buscar amigos" va antes que "${section}" (clave ${key})`);
+      assert.ok(social.includes(`'${key}': '${section}'`), `diccionario social: "${section}" sigue en español (${key})`);
     }
   });
 
   it('cada resultado trae un botón claro "Enviar solicitud"', () => {
-    assert.ok(modal.includes('Enviar solicitud'), 'FriendsModal: botón "Enviar solicitud" en los resultados');
+    assert.ok(modal.includes("t('social.sendRequest')"), 'FriendsModal: botón "Enviar solicitud" en los resultados (clave social.sendRequest)');
+    assert.ok(
+      social.includes("'social.sendRequest': 'Enviar solicitud'"),
+      'diccionario social: "Enviar solicitud" sigue en español (social.sendRequest)',
+    );
     assert.ok(!modal.includes('Añadir'), 'FriendsModal: ya no queda el botón "Añadir"');
     assert.ok(modal.includes('friendRequest(player.playerId)'), 'FriendsModal: Enviar solicitud llama a friendRequest');
   });
@@ -106,9 +125,17 @@ describe('FriendsModal: búsqueda arriba y selector de modo al invitar', () => {
   it('invitar a un amigo abre un selector con los 4 modos', () => {
     assert.ok(modal.includes("const INVITE_GAMES: GameId[] = ['casino', 'tresydos', 'cagao', 'robaito']"), 'FriendsModal: los 4 modos en orden');
     assert.ok(modal.includes('inviteFor === friend.playerId'), 'FriendsModal: el selector se abre por amigo');
-    assert.ok(modal.includes('¿A qué quieres jugar con'), 'FriendsModal: el selector pregunta a qué jugar');
+    assert.ok(
+      modal.includes("t('social.whatToPlayWith', { name: friend.name })"),
+      'FriendsModal: el selector pregunta a qué jugar (clave social.whatToPlayWith)',
+    );
+    assert.ok(
+      social.includes("'social.whatToPlayWith': '¿A qué quieres jugar con {name}?'"),
+      'diccionario social: "¿A qué quieres jugar con {name}?" sigue en español (social.whatToPlayWith)',
+    );
     assert.ok(modal.includes('{GAMES[game].name}'), 'FriendsModal: cada modo se muestra con su nombre');
-    assert.ok(modal.includes('Cancelar'), 'FriendsModal: el selector se puede cerrar');
+    assert.ok(modal.includes("t('common.cancel')"), 'FriendsModal: el selector se puede cerrar (clave common.cancel)');
+    assert.ok(common.includes("'common.cancel': 'Cancelar'"), 'diccionario common: "Cancelar" sigue en español (common.cancel)');
   });
 
   it('el modo elegido se pasa a inviteFriend y se entra a la sala creada', () => {

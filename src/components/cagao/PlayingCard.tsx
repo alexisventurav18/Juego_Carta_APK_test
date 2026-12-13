@@ -4,6 +4,7 @@ import { CAGAO_CARD_ID } from '@/games/cagao';
 import { cardBackClass, cardFaceClass } from '@/lib/card3d';
 import { CagaoFaceArt, CARD_BACK_URL, FaceCrest, SuitIcon } from './CardAssets';
 import type { Card } from './types';
+import { useT, type TranslationKey } from '../../i18n';
 
 interface PlayingCardProps {
   /** Carta a mostrar. Sin carta (o con `faceDown`) se ve el reverso de cacao. */
@@ -19,11 +20,21 @@ interface PlayingCardProps {
   style?: CSSProperties;
 }
 
+/** Clave i18n de cada palo para la descripción accesible de la carta. */
+const SUIT_KEY: Record<Card['suit'], TranslationKey> = {
+  corazones: 'cagao.suitHearts',
+  diamantes: 'cagao.suitDiamonds',
+  treboles: 'cagao.suitClubs',
+  picas: 'cagao.suitSpades',
+  comodin: 'cagao.suitJoker',
+};
+
 /**
  * Carta con la proporción de póker (2.5 : 3.5). Todo su tamaño sale de una sola variable CSS de alto,
  * así el texto, los palos y los adornos escalan con la pantalla sin tamaños fijos en px.
  */
 export default function PlayingCard({ card, faceDown, heightVar, plain = false, deal = true, className = '', style }: PlayingCardProps) {
+  const t = useT();
   const base: CSSProperties = {
     '--card-h': `var(${heightVar})`,
     height: 'var(--card-h)',
@@ -57,7 +68,7 @@ export default function PlayingCard({ card, faceDown, heightVar, plain = false, 
       className={`relative aspect-[2.5/3.5] shrink-0 overflow-hidden rounded-[calc(var(--card-h)*0.07)] ${cardFaceClass(deal)} ring-1 ring-black/35 ${className}`}
       style={faceStyle}
       role="img"
-      aria-label={isCagao ? 'As de picas, El Cagao' : `${label} de ${card.suit}`}
+      aria-label={isCagao ? t('cagao.aceOfSpadesCagao') : t('cagao.cardOfSuit', { rank: label, suit: t(SUIT_KEY[card.suit]) })}
     >
       {/* Marco interior y brillo central del tema: decoración pura, detrás
           del rango, el palo y la figura. Con el tema por defecto el marco es

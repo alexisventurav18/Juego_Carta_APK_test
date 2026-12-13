@@ -1,12 +1,20 @@
-import { useState, type CSSProperties } from 'react';
-import { createPortal } from 'react-dom';
-import { Check, Clapperboard, Coins, Gift, Lock, ShoppingBag, X } from 'lucide-react';
-import { CARD_BACK_IMAGES } from './cagao/CardAssets';
-import BuyConfirmDialog from './BuyConfirmDialog';
-import PlayingCard from './PlayingCard';
-import type { Card } from '@/games/cards';
-import { cardFaceTheme } from '@/lib/cardThemes';
-import { showRewardedAdForReward } from '@/lib/ads';
+import { useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import {
+  Check,
+  Clapperboard,
+  Coins,
+  Gift,
+  Lock,
+  ShoppingBag,
+  X,
+} from "lucide-react";
+import { CARD_BACK_IMAGES } from "./cagao/CardAssets";
+import BuyConfirmDialog from "./BuyConfirmDialog";
+import PlayingCard from "./PlayingCard";
+import type { Card } from "@/games/cards";
+import { cardFaceTheme } from "@/lib/cardThemes";
+import { showRewardedAdForReward } from "@/lib/ads";
 import {
   buyCosmetic,
   claimFreeCoinsReward,
@@ -17,18 +25,19 @@ import {
   SHOP_ITEMS,
   useEconomy,
   type CosmeticCategory,
-} from '@/lib/economy';
+} from "@/lib/economy";
+import { useT, type TranslationKey } from "../i18n";
 import {
   MENU_THEMES,
   TABLE_THEMES,
   useVisualPrefs,
   type CardBackTheme,
-} from '@/lib/visualPrefs';
+} from "@/lib/visualPrefs";
 
-const TABS: { id: CosmeticCategory; label: string }[] = [
-  { id: 'cardBack', label: 'Dorsos de cartas' },
-  { id: 'table', label: 'Mesas' },
-  { id: 'menu', label: 'Fondo de inicio' },
+const TABS: { id: CosmeticCategory; labelKey: TranslationKey }[] = [
+  { id: "cardBack", labelKey: "store.tabCardBacks" },
+  { id: "table", labelKey: "store.tabTables" },
+  { id: "menu", labelKey: "store.tabHomeBackground" },
 ];
 
 /**
@@ -36,22 +45,32 @@ const TABS: { id: CosmeticCategory; label: string }[] = [
  * "Apariencia" de Opciones): la Tienda vive en el menú, que es quien
  * escucha este evento y la abre.
  */
-export const OPEN_STORE_EVENT = 'cartas:open-store';
+export const OPEN_STORE_EVENT = "cartas:open-store";
 
-const TAB_HINT: Record<CosmeticCategory, string> = {
-  cardBack: 'El diseño del reverso y de la cara de tus cartas.',
-  table: 'El tapete donde se juega la partida.',
-  menu: 'El fondo de la pantalla principal.',
+const TAB_HINT: Record<CosmeticCategory, TranslationKey> = {
+  cardBack: "store.hintCardBacks",
+  table: "store.hintTables",
+  menu: "store.hintHomeBackground",
 };
 
 /** Muestra de cara en la Tienda: Q♥, figura roja con cresta, a los colores de cada tema. */
-const SAMPLE_FACE_CARD: Card = { id: 'corazones-12', suit: 'corazones', rank: 12 };
+const SAMPLE_FACE_CARD: Card = {
+  id: "corazones-12",
+  suit: "corazones",
+  rank: 12,
+};
 
-function previewStyle(category: CosmeticCategory, id: string): { backgroundImage?: string; backgroundColor?: string } {
-  if (category === 'cardBack') {
-    return { backgroundImage: CARD_BACK_IMAGES[id as keyof typeof CARD_BACK_IMAGES], backgroundColor: '#7a3a10' };
+function previewStyle(
+  category: CosmeticCategory,
+  id: string
+): { backgroundImage?: string; backgroundColor?: string } {
+  if (category === "cardBack") {
+    return {
+      backgroundImage: CARD_BACK_IMAGES[id as keyof typeof CARD_BACK_IMAGES],
+      backgroundColor: "#7a3a10",
+    };
   }
-  if (category === 'table') {
+  if (category === "table") {
     const theme = TABLE_THEMES.find((t) => t.id === id);
     return { backgroundImage: theme?.image, backgroundColor: theme?.color };
   }
@@ -60,14 +79,17 @@ function previewStyle(category: CosmeticCategory, id: string): { backgroundImage
 }
 
 export default function Store({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const economy = useEconomy();
   const { prefs, update } = useVisualPrefs();
-  const [tab, setTab] = useState<CosmeticCategory>('cardBack');
+  const [tab, setTab] = useState<CosmeticCategory>("cardBack");
   const [message, setMessage] = useState<string | null>(null);
   /** Artículo pendiente de confirmar: se abre el diálogo antes de cobrar. */
-  const [pendingPurchase, setPendingPurchase] = useState<{ id: string; label: string; price: number } | null>(
-    null,
-  );
+  const [pendingPurchase, setPendingPurchase] = useState<{
+    id: string;
+    labelKey: TranslationKey;
+    price: number;
+  } | null>(null);
   /** Monedas gratis: anuncio cargando y aviso del último intento. */
   const [freeCoinsLoading, setFreeCoinsLoading] = useState(false);
   const [freeCoinsNote, setFreeCoinsNote] = useState<string | null>(null);
@@ -84,45 +106,52 @@ export default function Store({ onClose }: { onClose: () => void }) {
     try {
       const rewarded = await showRewardedAdForReward();
       if (!rewarded) {
-        setFreeCoinsNote('No se pudo ver el anuncio completo: no se otorgaron monedas.');
+        setFreeCoinsNote(t("store.freeCoinsAdFailed"));
         return;
       }
       const granted = claimFreeCoinsReward();
       setFreeCoinsNote(
-        granted > 0 ? `¡+${granted} monedas!` : 'Ya llegaste al límite de hoy.',
+        granted > 0
+          ? t("store.freeCoinsGranted", { granted })
+          : t("store.freeCoinsLimitReachedNote")
       );
     } finally {
       setFreeCoinsLoading(false);
     }
   };
 
-  const equippedId = tab === 'cardBack' ? prefs.cardBack : tab === 'table' ? prefs.table : prefs.menu;
+  const equippedId =
+    tab === "cardBack"
+      ? prefs.cardBack
+      : tab === "table"
+      ? prefs.table
+      : prefs.menu;
   const items = SHOP_ITEMS.filter((item) => item.category === tab);
 
   const equip = (id: string) => {
-    if (tab === 'cardBack') update({ cardBack: id as typeof prefs.cardBack });
-    else if (tab === 'table') update({ table: id as typeof prefs.table });
+    if (tab === "cardBack") update({ cardBack: id as typeof prefs.cardBack });
+    else if (tab === "table") update({ table: id as typeof prefs.table });
     else update({ menu: id as typeof prefs.menu });
-    setMessage('¡Equipado! Se ve en toda la app.');
+    setMessage(t("store.equippedMessage"));
   };
 
   /** Solo se cobra al confirmar en el diálogo: un toque en la tarjeta o en Comprar abre la confirmación. */
   const confirmBuy = () => {
     if (!pendingPurchase) return;
-    const { id, label, price } = pendingPurchase;
+    const { id, labelKey, price } = pendingPurchase;
     setPendingPurchase(null);
     const result = buyCosmetic(tab, id);
     if (!result.ok) {
       setMessage(
-        result.reason === 'funds'
-          ? `Te faltan ${price - economy.coins} monedas. Gana partidas para conseguirlas.`
-          : 'Ese artículo no está disponible.',
+        result.reason === "funds"
+          ? t("store.missingCoinsMessage", { missing: price - economy.coins })
+          : t("store.itemUnavailable")
       );
       return;
     }
     // Comprar también equipa: un toque y el fondo ya se ve en toda la app.
     equip(id);
-    setMessage(`¡Compraste y equipaste ${label}!`);
+    setMessage(t("store.boughtAndEquipped", { label: t(labelKey) }));
   };
 
   /** Tocar la vista previa compra (con confirmación) o equipa si ya es tuya:
@@ -131,14 +160,19 @@ export default function Store({ onClose }: { onClose: () => void }) {
     const owned = isOwned(economy, item.category, item.id);
     if (equippedId === item.id) return;
     if (owned) equip(item.id);
-    else setPendingPurchase({ id: item.id, label: item.label, price: item.price });
+    else
+      setPendingPurchase({
+        id: item.id,
+        labelKey: item.labelKey,
+        price: item.price,
+      });
   };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
       role="dialog"
-      aria-label="Tienda de cosméticos"
+      aria-label={t("store.ariaLabel")}
       onClick={onClose}
     >
       <div
@@ -149,17 +183,17 @@ export default function Store({ onClose }: { onClose: () => void }) {
         <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-base font-extrabold text-amber-50">
             <ShoppingBag className="h-5 w-5 text-amber-300" aria-hidden />
-            Tienda
+            {t("common.store")}
           </h2>
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1.5 text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/60">
               <Coins className="h-4 w-4" aria-hidden />
-              {economy.coins} monedas
+              {economy.coins} {t("common.coins")}
             </span>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Cerrar la tienda"
+              aria-label={t("store.closeStore")}
               className="wood-chip grid h-10 w-10 shrink-0 touch-manipulation place-items-center rounded-lg transition-transform active:scale-95"
             >
               <X className="h-4 w-4" />
@@ -175,8 +209,7 @@ export default function Store({ onClose }: { onClose: () => void }) {
         */}
         <div className="store-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
           <p className="mb-3 text-[13px] text-amber-100/80">
-            Gana monedas jugando: Casino 100, Tres y Dos 80, Robaíto 70 y Cagao 60. +50 cada día y bonus por racha.
-            Solo cambia cómo se ve el juego, nunca te da ventaja.
+            {t("store.intro")}
           </p>
 
           {/* Monedas gratis con anuncios rewarded: +50 por cada anuncio
@@ -186,17 +219,26 @@ export default function Store({ onClose }: { onClose: () => void }) {
             <div className="flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-sm font-extrabold text-amber-50">
                 <Gift className="h-4 w-4 text-amber-300" aria-hidden />
-                Monedas gratis
+                {t("store.freeCoins")}
               </h3>
               <span className="shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-xs font-extrabold text-amber-300 ring-1 ring-amber-300/60">
-                {freeCoinsUsed}/{REWARDED_FREE_COINS_MAX_PER_DAY} hoy
+                {t("store.todayCount", {
+                  used: freeCoinsUsed,
+                  max: REWARDED_FREE_COINS_MAX_PER_DAY,
+                })}
               </span>
             </div>
             <p className="mt-1 text-[13px] text-amber-100/80">
-              Mira un anuncio y llévate +{REWARDED_FREE_COINS_AMOUNT} monedas. Máx. {REWARDED_FREE_COINS_MAX_PER_DAY} al día.
+              {t("store.freeCoinsHint", {
+                amount: REWARDED_FREE_COINS_AMOUNT,
+                max: REWARDED_FREE_COINS_MAX_PER_DAY,
+              })}
             </p>
             {freeCoinsNote && (
-              <p role="status" className="mt-2 text-[13px] font-bold text-emerald-300">
+              <p
+                role="status"
+                className="mt-2 text-[13px] font-bold text-emerald-300"
+              >
                 {freeCoinsNote}
               </p>
             )}
@@ -207,21 +249,31 @@ export default function Store({ onClose }: { onClose: () => void }) {
               className="btn-gold mt-2 flex min-h-[44px] w-full touch-manipulation items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-extrabold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
               aria-label={
                 freeCoinsLeft <= 0
-                  ? 'Monedas gratis: límite de hoy alcanzado'
-                  : `Monedas gratis: ver un anuncio y ganar ${REWARDED_FREE_COINS_AMOUNT} monedas, llevas ${freeCoinsUsed} de ${REWARDED_FREE_COINS_MAX_PER_DAY} hoy`
+                  ? t("store.freeCoinsLimitAria")
+                  : t("store.freeCoinsWatchAria", {
+                      amount: REWARDED_FREE_COINS_AMOUNT,
+                      used: freeCoinsUsed,
+                      max: REWARDED_FREE_COINS_MAX_PER_DAY,
+                    })
               }
             >
               <Clapperboard className="h-5 w-5" aria-hidden />
               {freeCoinsLoading
-                ? 'Cargando anuncio…'
+                ? t("store.loadingAd")
                 : freeCoinsLeft <= 0
-                  ? 'Límite de hoy alcanzado'
-                  : `Ver anuncio · +${REWARDED_FREE_COINS_AMOUNT} monedas`}
+                ? t("store.todayLimitReached")
+                : t("store.watchAdForCoins", {
+                    amount: REWARDED_FREE_COINS_AMOUNT,
+                  })}
             </button>
           </div>
 
-          <div className="mb-3 flex gap-2" role="tablist" aria-label="Categorías de la tienda">
-            {TABS.map(({ id, label }) => (
+          <div
+            className="mb-3 flex gap-2"
+            role="tablist"
+            aria-label={t("store.categoriesAria")}
+          >
+            {TABS.map(({ id, labelKey }) => (
               <button
                 key={id}
                 type="button"
@@ -232,20 +284,24 @@ export default function Store({ onClose }: { onClose: () => void }) {
                   setMessage(null);
                 }}
                 className={`min-h-[40px] flex-1 touch-manipulation rounded-lg px-2 text-[13px] font-extrabold transition-transform active:scale-95 ${
-                  tab === id ? 'btn-gold' : 'btn-wood'
+                  tab === id ? "btn-gold" : "btn-wood"
                 }`}
               >
-                {label}
+                {t(labelKey)}
               </button>
             ))}
           </div>
 
           <p className="mb-2 text-[13px] text-amber-100/70">
-            {TAB_HINT[tab]} · {items.length} diseños
+            {t(TAB_HINT[tab])} ·{" "}
+            {t("store.designsCount", { count: items.length })}
           </p>
 
           {message && (
-            <p role="status" className="mb-2 rounded-xl bg-amber-400/20 px-3 py-2 text-[13px] font-bold text-amber-200 ring-1 ring-amber-300/50">
+            <p
+              role="status"
+              className="mb-2 rounded-xl bg-amber-400/20 px-3 py-2 text-[13px] font-bold text-amber-200 ring-1 ring-amber-300/50"
+            >
               {message}
             </p>
           )}
@@ -260,24 +316,31 @@ export default function Store({ onClose }: { onClose: () => void }) {
               const canAfford = economy.coins >= item.price;
               const preview = previewStyle(item.category, item.id);
               // La cara de muestra usa los colores de ESTE dorso, no del equipado.
-              const face = tab === 'cardBack' ? cardFaceTheme(item.id as CardBackTheme) : null;
-              const faceVars = (face
-                ? {
-                    '--card-face-bg': face.bg,
-                    '--card-face-frame': face.frame,
-                    '--card-face-red': face.red,
-                    '--card-face-ink': face.ink,
-                    '--card-face-accent': face.accent,
-                    '--card-face-crest-a': face.crestA,
-                    '--card-face-crest-b': face.crestB,
-                    '--card-face-ornament': face.ornament ?? 'none',
-                  }
-                : {}) as CSSProperties;
+              const face =
+                tab === "cardBack"
+                  ? cardFaceTheme(item.id as CardBackTheme)
+                  : null;
+              const faceVars = (
+                face
+                  ? {
+                      "--card-face-bg": face.bg,
+                      "--card-face-frame": face.frame,
+                      "--card-face-red": face.red,
+                      "--card-face-ink": face.ink,
+                      "--card-face-accent": face.accent,
+                      "--card-face-crest-a": face.crestA,
+                      "--card-face-crest-b": face.crestB,
+                      "--card-face-ornament": face.ornament ?? "none",
+                    }
+                  : {}
+              ) as CSSProperties;
               return (
                 <div
                   key={item.id}
                   className={`flex flex-col overflow-hidden rounded-xl ring-1 transition-transform active:scale-[0.98] ${
-                    equipped ? 'bg-amber-400/15 ring-amber-300' : 'bg-black/30 ring-amber-200/20'
+                    equipped
+                      ? "bg-amber-400/15 ring-amber-300"
+                      : "bg-black/30 ring-amber-200/20"
                   }`}
                 >
                   {/*
@@ -288,18 +351,33 @@ export default function Store({ onClose }: { onClose: () => void }) {
                   <button
                     type="button"
                     onClick={() => activate(item)}
-                    aria-label={`${item.label}: ${
-                      equipped ? 'equipado' : owned ? 'equipar' : `comprar por ${item.price} monedas`
-                    }`}
+                    aria-label={
+                      equipped
+                        ? t("store.itemEquippedAria", {
+                            label: t(item.labelKey),
+                          })
+                        : owned
+                        ? t("store.itemEquipAria", { label: t(item.labelKey) })
+                        : t("store.itemBuyAria", {
+                            label: t(item.labelKey),
+                            price: item.price,
+                          })
+                    }
                     className="relative flex items-center justify-center bg-black/40 p-3"
                   >
-                    {tab === 'cardBack' ? (
+                    {tab === "cardBack" ? (
                       // Reverso y cara del tema, lado a lado: el dorso cambia
                       // también cómo se ve la carta boca arriba.
-                      <span className="flex items-end justify-center gap-2" aria-hidden>
+                      <span
+                        className="flex items-end justify-center gap-2"
+                        aria-hidden
+                      >
                         <span
                           className="aspect-[2.5/3.5] w-16 shrink-0 rounded-md bg-cover bg-center shadow-lg ring-1 ring-white/25"
-                          style={{ backgroundImage: preview.backgroundImage, backgroundColor: preview.backgroundColor }}
+                          style={{
+                            backgroundImage: preview.backgroundImage,
+                            backgroundColor: preview.backgroundColor,
+                          }}
                         />
                         <span style={faceVars}>
                           <PlayingCard card={SAMPLE_FACE_CARD} size="sm" />
@@ -308,28 +386,31 @@ export default function Store({ onClose }: { onClose: () => void }) {
                     ) : (
                       <span
                         className={`w-full shrink-0 rounded-lg bg-cover bg-center shadow-lg ring-1 ring-white/25 ${
-                          tab === 'table' ? 'aspect-[16/10]' : 'aspect-[16/9]'
+                          tab === "table" ? "aspect-[16/10]" : "aspect-[16/9]"
                         }`}
-                        style={{ backgroundImage: preview.backgroundImage, backgroundColor: preview.backgroundColor }}
+                        style={{
+                          backgroundImage: preview.backgroundImage,
+                          backgroundColor: preview.backgroundColor,
+                        }}
                         aria-hidden
                       />
                     )}
                     {equipped ? (
                       <span className="absolute left-2 top-2 flex items-center gap-0.5 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-stone-900">
                         <Check className="h-3 w-3" aria-hidden />
-                        Equipado
+                        {t("store.equipped")}
                       </span>
                     ) : !owned && !canAfford ? (
                       <span className="absolute left-2 top-2 flex items-center gap-0.5 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-extrabold text-amber-200 ring-1 ring-white/20">
                         <Lock className="h-3 w-3" aria-hidden />
-                        Bloqueado
+                        {t("store.locked")}
                       </span>
                     ) : null}
                     {/* El precio vive sobre la vista previa y en el botón de comprar: en pantallas
                         cortas la parte de abajo de la tarjeta queda bajo el pliegue y sin esto no se ve. */}
                     <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/75 px-2 py-1 text-[11px] font-extrabold text-amber-300 ring-1 ring-amber-300/60">
                       {item.price === 0 ? (
-                        'Gratis'
+                        t("store.free")
                       ) : (
                         <>
                           <Coins className="h-3.5 w-3.5" aria-hidden />
@@ -339,12 +420,14 @@ export default function Store({ onClose }: { onClose: () => void }) {
                     </span>
                   </button>
                   <div className="flex min-h-0 flex-1 flex-col gap-1.5 p-2.5">
-                    <p className="text-[13px] font-extrabold leading-tight text-amber-50">{item.label}</p>
+                    <p className="text-[13px] font-extrabold leading-tight text-amber-50">
+                      {t(item.labelKey)}
+                    </p>
                     <div className="mt-auto">
                       {equipped ? (
                         <span className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-amber-400/25 text-[13px] font-extrabold text-amber-300 ring-1 ring-amber-300/60">
                           <Check className="h-4 w-4" aria-hidden />
-                          Equipado
+                          {t("store.equipped")}
                         </span>
                       ) : owned ? (
                         <button
@@ -352,24 +435,32 @@ export default function Store({ onClose }: { onClose: () => void }) {
                           onClick={() => equip(item.id)}
                           className="btn-gold flex min-h-[40px] w-full touch-manipulation items-center justify-center rounded-lg text-[13px] font-extrabold transition-transform active:scale-95"
                         >
-                          Equipar
+                          {t("store.equip")}
                         </button>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setPendingPurchase({ id: item.id, label: item.label, price: item.price })}
+                          onClick={() =>
+                            setPendingPurchase({
+                              id: item.id,
+                              labelKey: item.labelKey,
+                              price: item.price,
+                            })
+                          }
                           disabled={!canAfford}
                           className="btn-gold flex min-h-[40px] w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg text-[13px] font-extrabold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {canAfford ? (
                             <>
                               <Coins className="h-4 w-4" aria-hidden />
-                              Comprar · {item.price}
+                              {t("store.buyForPrice", { price: item.price })}
                             </>
                           ) : (
                             <>
                               <Lock className="h-4 w-4" aria-hidden />
-                              Te faltan {item.price - economy.coins}
+                              {t("store.missingShort", {
+                                missing: item.price - economy.coins,
+                              })}
                             </>
                           )}
                         </button>
@@ -382,20 +473,20 @@ export default function Store({ onClose }: { onClose: () => void }) {
           </div>
 
           <p className="mt-3 text-center text-[13px] text-amber-100/60">
-            Lo que ya tenías equipado sigue siendo tuyo, sin pagar nada.
+            {t("store.alreadyYours")}
           </p>
         </div>
 
         {pendingPurchase &&
           createPortal(
             <BuyConfirmDialog
-              itemLabel={pendingPurchase.label}
+              itemLabel={t(pendingPurchase.labelKey)}
               price={pendingPurchase.price}
               coins={economy.coins}
               onConfirm={confirmBuy}
               onCancel={() => setPendingPurchase(null)}
             />,
-            document.body,
+            document.body
           )}
       </div>
     </div>

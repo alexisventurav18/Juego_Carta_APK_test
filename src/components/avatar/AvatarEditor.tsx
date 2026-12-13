@@ -27,6 +27,7 @@ import {
   SKIN_TONES,
   type StyleOption,
 } from '@/games/avatar';
+import { useT, type TranslationKey } from '../../i18n';
 import AvatarSvg from './AvatarSvg';
 
 interface AvatarEditorProps {
@@ -38,16 +39,74 @@ interface AvatarEditorProps {
 
 type Tab = AvatarSection;
 
-const TAB_LABEL: Record<Tab, string> = {
-  skin: 'Piel',
-  hair: 'Cabello',
-  eyes: 'Ojos',
-  mouth: 'Boca',
-  mustache: 'Bigote',
-  beard: 'Barba',
-  shirt: 'Camisa',
-  accessory: 'Accesorios',
-  background: 'Fondo',
+const TAB_LABEL_KEY: Record<Tab, TranslationKey> = {
+  skin: 'profile.avatarTabSkin',
+  hair: 'profile.avatarTabHair',
+  eyes: 'profile.avatarTabEyes',
+  mouth: 'profile.avatarTabMouth',
+  mustache: 'profile.avatarTabMustache',
+  beard: 'profile.avatarTabBeard',
+  shirt: 'profile.avatarTabShirt',
+  accessory: 'profile.avatarTabAccessory',
+  background: 'profile.avatarTabBackground',
+};
+
+/**
+ * Las etiquetas de estilos y fondos llegan en español desde games/avatar.ts
+ * (catálogo compartido con el servidor): aquí se traducen al pintarlas. Si
+ * una etiqueta nueva no está en el mapa, se muestra tal cual.
+ */
+const STYLE_LABEL_KEY: Record<string, TranslationKey> = {
+  'Amarillo': 'profile.avatarBgYellow',
+  'Azul': 'profile.avatarBgBlue',
+  'Verde': 'profile.avatarBgGreen',
+  'Rojo': 'profile.avatarBgRed',
+  'Morado': 'profile.avatarBgPurple',
+  'Dominicano': 'profile.avatarBgDominican',
+  'Rapado': 'profile.avatarHairBuzzCut',
+  'Corto': 'profile.avatarHairShort',
+  'Raya al lado': 'profile.avatarHairSidePart',
+  'Ondulado': 'profile.avatarHairWavy',
+  'Copete': 'profile.avatarHairQuiff',
+  'Calvo': 'profile.avatarHairBald',
+  'Afro': 'profile.avatarHairAfro',
+  'Rizado': 'profile.avatarHairCurly',
+  'Largo liso': 'profile.avatarHairLongStraight',
+  'Largo ondulado': 'profile.avatarHairLongWavy',
+  'Melena corta': 'profile.avatarHairShortMane',
+  'Cola de caballo': 'profile.avatarHairPonytail',
+  'Moño': 'profile.avatarHairBun',
+  'Rizos largos': 'profile.avatarHairLongCurls',
+  'Pixie': 'profile.avatarHairPixie',
+  'Redondos': 'profile.avatarEyesRound',
+  'Grandes': 'profile.avatarEyesBig',
+  'Almendrados': 'profile.avatarEyesAlmond',
+  'Cansados': 'profile.avatarEyesTired',
+  'Serios': 'profile.avatarEyesSerious',
+  'Sonrientes': 'profile.avatarEyesSmiling',
+  'Con pestañas': 'profile.avatarEyesLashes',
+  'Sonrisa': 'profile.avatarMouthSmile',
+  'Sonrisa abierta': 'profile.avatarMouthOpenSmile',
+  'Neutra': 'profile.avatarMouthNeutral',
+  'Pícara': 'profile.avatarMouthPlayful',
+  'Sorpresa': 'profile.avatarMouthSurprise',
+  'Labios carnosos': 'profile.avatarMouthFullLips',
+  'Firme': 'profile.avatarMouthFirm',
+  'Sin bigote': 'profile.avatarMustacheNone',
+  'Clásico': 'profile.avatarMustacheClassic',
+  'Fino': 'profile.avatarMustacheThin',
+  'Grueso': 'profile.avatarMustacheThick',
+  'Cepillo': 'profile.avatarMustacheBrush',
+  'Manubrio': 'profile.avatarMustacheHandlebar',
+  'Ninguno': 'profile.avatarAccessoryNone',
+  'Lentes': 'profile.avatarAccessoryGlasses',
+  'Lentes de sol': 'profile.avatarAccessorySunglasses',
+  'Gorra': 'profile.avatarAccessoryCap',
+  'Aretes': 'profile.avatarAccessoryEarrings',
+  'Sin barba': 'profile.avatarBeardNone',
+  'Barba corta': 'profile.avatarBeardShort',
+  'Barba completa': 'profile.avatarBeardFull',
+  'Chiva': 'profile.avatarBeardGoatee',
 };
 
 /** Fondos del círculo: cada uno se ve como su degradado, con aro dorado en el elegido. */
@@ -58,16 +117,21 @@ function BackgroundGrid({
   value: number;
   onChange: (index: number) => void;
 }) {
+  const t = useT();
+  const labelOf = (label: string) => {
+    const key = STYLE_LABEL_KEY[label];
+    return key ? t(key) : label;
+  };
   return (
-    <div role="radiogroup" aria-label="Fondo del avatar" className="grid grid-cols-3 gap-2">
+    <div role="radiogroup" aria-label={t('profile.avatarBackground')} className="grid grid-cols-3 gap-2">
       {AVATAR_BACKGROUNDS.map((bg) => (
         <button
           key={bg.id}
           type="button"
           role="radio"
           aria-checked={bg.id === value}
-          aria-label={bg.label}
-          title={bg.label}
+          aria-label={labelOf(bg.label)}
+          title={labelOf(bg.label)}
           onClick={() => onChange(bg.id)}
           className={`flex min-h-[52px] touch-manipulation flex-col items-center justify-end gap-0.5 rounded-xl p-1.5 text-[11px] font-bold text-white ring-1 transition-transform [text-shadow:0_1px_2px_rgba(0,0,0,0.7)] focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 active:scale-95 ${
             bg.id === value ? 'ring-2 ring-amber-300' : 'ring-amber-200/20'
@@ -75,7 +139,7 @@ function BackgroundGrid({
           style={{ background: `linear-gradient(135deg, ${bg.stops.join(', ')})` }}
         >
           {bg.id === value && <Check className="h-4 w-4" aria-hidden />}
-          {bg.label}
+          {labelOf(bg.label)}
         </button>
       ))}
     </div>
@@ -128,6 +192,11 @@ function StyleGrid({
   apply: (id: number) => AvatarConfig;
   onChange: (id: number) => void;
 }) {
+  const t = useT();
+  const labelOf = (label: string) => {
+    const key = STYLE_LABEL_KEY[label];
+    return key ? t(key) : label;
+  };
   return (
     <div role="radiogroup" className="grid grid-cols-[repeat(auto-fill,minmax(52px,1fr))] gap-2">
       {options.map((option) => (
@@ -136,8 +205,8 @@ function StyleGrid({
           type="button"
           role="radio"
           aria-checked={option.id === value}
-          aria-label={option.label}
-          title={option.label}
+          aria-label={labelOf(option.label)}
+          title={labelOf(option.label)}
           onClick={() => onChange(option.id)}
           className={`aspect-square touch-manipulation overflow-hidden rounded-xl bg-black/30 p-0.5 ring-1 transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 ${
             option.id === value ? 'ring-2 ring-amber-300' : 'ring-amber-200/20'
@@ -156,6 +225,7 @@ function StyleGrid({
  * ofrecen (el bigote solo está disponible para el género masculino).
  */
 export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorProps) {
+  const t = useT();
   const start = useMemo(() => decodeAvatar(initial), [initial]);
   const [config, setConfig] = useState<AvatarConfig>(() => start ?? randomAvatar(Math.random, 'm'));
   const [step, setStep] = useState<'gender' | 'edit'>(start ? 'edit' : 'gender');
@@ -191,7 +261,7 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
   };
 
   const sections: Record<Tab, JSX.Element> = {
-    skin: <Swatches colors={SKIN_TONES} value={config.skin} onChange={(skin) => patch({ skin })} label="Tono de piel" />,
+    skin: <Swatches colors={SKIN_TONES} value={config.skin} onChange={(skin) => patch({ skin })} label={t('profile.skinTone')} />,
     hair: (
       <div className="space-y-3">
         <StyleGrid
@@ -200,7 +270,7 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
           apply={(id) => withChange({ hairStyle: id })}
           onChange={(hairStyle) => patch({ hairStyle })}
         />
-        <Swatches colors={HAIR_COLORS} value={config.hairColor} onChange={(hairColor) => patch({ hairColor })} label="Color de cabello" />
+        <Swatches colors={HAIR_COLORS} value={config.hairColor} onChange={(hairColor) => patch({ hairColor })} label={t('profile.hairColor')} />
       </div>
     ),
     eyes: (
@@ -211,7 +281,7 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
           apply={(id) => withChange({ eyeType: id })}
           onChange={(eyeType) => patch({ eyeType })}
         />
-        <Swatches colors={EYE_COLORS} value={config.eyeColor} onChange={(eyeColor) => patch({ eyeColor })} label="Color de ojos" />
+        <Swatches colors={EYE_COLORS} value={config.eyeColor} onChange={(eyeColor) => patch({ eyeColor })} label={t('profile.eyeColor')} />
       </div>
     ),
     mouth: (
@@ -222,7 +292,7 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
           apply={(id) => withChange({ mouthType: id })}
           onChange={(mouthType) => patch({ mouthType })}
         />
-        <Swatches colors={MOUTH_COLORS} value={config.mouthColor} onChange={(mouthColor) => patch({ mouthColor })} label="Color de boca" />
+        <Swatches colors={MOUTH_COLORS} value={config.mouthColor} onChange={(mouthColor) => patch({ mouthColor })} label={t('profile.mouthColor')} />
       </div>
     ),
     mustache: (
@@ -237,7 +307,7 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
           colors={MUSTACHE_COLORS}
           value={config.mustacheColor}
           onChange={(mustacheColor) => patch({ mustacheColor })}
-          label="Color de bigote"
+          label={t('profile.mustacheColor')}
         />
       </div>
     ),
@@ -253,12 +323,12 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
           colors={MUSTACHE_COLORS}
           value={config.mustacheColor}
           onChange={(mustacheColor) => patch({ mustacheColor })}
-          label="Color de barba y bigote"
+          label={t('profile.beardMustacheColor')}
         />
-        <p className="text-xs text-amber-100/60">La barba y el bigote comparten el mismo color.</p>
+        <p className="text-xs text-amber-100/60">{t('profile.beardMustacheSameColor')}</p>
       </div>
     ),
-    shirt: <Swatches colors={SHIRT_COLORS} value={config.shirtColor} onChange={(shirtColor) => patch({ shirtColor })} label="Color de camisa" />,
+    shirt: <Swatches colors={SHIRT_COLORS} value={config.shirtColor} onChange={(shirtColor) => patch({ shirtColor })} label={t('profile.shirtColor')} />,
     accessory: (
       <StyleGrid
         options={optionsFor(ACCESSORY_STYLES, config.gender)}
@@ -285,16 +355,16 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
       >
         <div className="mb-2 flex shrink-0 items-center justify-between gap-3">
           <h2 id={titleId} className="text-base font-extrabold text-amber-50">
-            {step === 'gender' ? 'Crea tu personaje' : 'Tu avatar'}
+            {step === 'gender' ? t('profile.createCharacter') : t('profile.yourAvatar')}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="wood-chip grid h-9 w-9 shrink-0 place-items-center rounded-lg active:scale-95">
+          <button type="button" onClick={onClose} aria-label={t('common.close')} className="wood-chip grid h-9 w-9 shrink-0 place-items-center rounded-lg active:scale-95">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {step === 'gender' ? (
           <div className="flex min-h-0 flex-col items-center gap-3 overflow-y-auto py-1">
-            <p className="text-sm text-amber-100/85">¿Cómo es tu personaje? Luego podrás ajustar todos los detalles.</p>
+            <p className="text-sm text-amber-100/85">{t('profile.characterQuestion')}</p>
             <div className="flex w-full max-w-md gap-3">
               {(['m', 'f'] as const).map((gender) => (
                 <button
@@ -324,7 +394,7 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
                       className="block h-full w-full"
                     />
                   </span>
-                  <span className="text-sm font-extrabold text-amber-50">{gender === 'm' ? 'Masculino' : 'Femenino'}</span>
+                  <span className="text-sm font-extrabold text-amber-50">{gender === 'm' ? t('profile.male') : t('profile.female')}</span>
                 </button>
               ))}
             </div>
@@ -334,10 +404,10 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
             {/* Vista previa y acciones */}
             <div className="flex shrink-0 flex-row items-center justify-center gap-3 sm:w-[34%] sm:flex-col">
               <span className="block aspect-square w-[clamp(72px,32dvh,190px)] max-w-full overflow-hidden rounded-full ring-4 ring-amber-900/70 shadow-[0_6px_16px_rgba(0,0,0,0.5)]">
-                <AvatarSvg config={config} title="Vista previa de tu avatar" className="block h-full w-full" />
+                <AvatarSvg config={config} title={t('profile.avatarPreview')} className="block h-full w-full" />
               </span>
               <div className="flex min-w-0 flex-col gap-2 sm:w-full">
-                <div role="radiogroup" aria-label="Género" className="grid grid-cols-2 gap-1.5">
+                <div role="radiogroup" aria-label={t('profile.gender')} className="grid grid-cols-2 gap-1.5">
                   {(['m', 'f'] as const).map((gender) => (
                     <button
                       key={gender}
@@ -349,7 +419,7 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
                         config.gender === gender ? 'btn-gold' : 'btn-wood'
                       }`}
                     >
-                      {gender === 'm' ? 'Masculino' : 'Femenino'}
+                      {gender === 'm' ? t('profile.male') : t('profile.female')}
                     </button>
                   ))}
                 </div>
@@ -364,11 +434,11 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
                     )
                   }
                   disabled={allLocked}
-                  title={allLocked ? 'Todas las secciones tienen candado' : 'Vuelve a sortear solo las secciones sin candado'}
+                  title={allLocked ? t('profile.allSectionsLocked') : t('profile.rerollUnlocked')}
                   className="btn-wood flex min-h-[36px] touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Dices className="h-4 w-4" aria-hidden />
-                  Aleatorio
+                  {t('profile.random')}
                 </button>
                 <button
                   type="button"
@@ -376,14 +446,14 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
                   className="btn-gold flex min-h-[40px] touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-extrabold active:scale-95"
                 >
                   <Check className="h-4 w-4" aria-hidden />
-                  Guardar
+                  {t('profile.save')}
                 </button>
               </div>
             </div>
 
             {/* Opciones por pestañas */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-              <div role="tablist" aria-label="Partes del avatar" className="flex shrink-0 gap-1 overflow-x-auto">
+              <div role="tablist" aria-label={t('profile.avatarParts')} className="flex shrink-0 gap-1 overflow-x-auto">
                 {tabs.map((id) => (
                   <button
                     key={id}
@@ -396,25 +466,25 @@ export default function AvatarEditor({ initial, onSave, onClose }: AvatarEditorP
                     }`}
                   >
                     {locked[id] && <Lock className="h-3 w-3" aria-hidden />}
-                    {TAB_LABEL[id]}
+                    {t(TAB_LABEL_KEY[id])}
                   </button>
                 ))}
               </div>
               <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto rounded-xl bg-black/20 p-2.5 ring-1 ring-amber-200/10">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-amber-100/70">{TAB_LABEL[activeTab]}</span>
+                  <span className="text-xs font-bold text-amber-100/70">{t(TAB_LABEL_KEY[activeTab])}</span>
                   <button
                     type="button"
                     onClick={() => setLocked((current) => ({ ...current, [activeTab]: !current[activeTab] }))}
                     aria-pressed={locked[activeTab]}
-                    aria-label={locked[activeTab] ? `Desbloquear ${TAB_LABEL[activeTab]}` : `Bloquear ${TAB_LABEL[activeTab]}`}
-                    title={locked[activeTab] ? 'El dado no cambiará esta sección' : 'El dado no cambiará esta sección'}
+                    aria-label={t(locked[activeTab] ? 'profile.unlockSection' : 'profile.lockSection', { section: t(TAB_LABEL_KEY[activeTab]) })}
+                    title={t('profile.lockedSectionHint')}
                     className={`flex min-h-[30px] touch-manipulation items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition-transform active:scale-95 ${
                       locked[activeTab] ? 'btn-gold' : 'btn-wood'
                     }`}
                   >
                     {locked[activeTab] ? <Lock className="h-3.5 w-3.5" aria-hidden /> : <LockOpen className="h-3.5 w-3.5" aria-hidden />}
-                    {locked[activeTab] ? 'Bloqueado' : 'Bloquear'}
+                    {locked[activeTab] ? t('profile.locked') : t('profile.lock')}
                   </button>
                 </div>
                 {sections[activeTab]}

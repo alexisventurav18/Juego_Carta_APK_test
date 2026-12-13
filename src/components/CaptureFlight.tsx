@@ -2,6 +2,7 @@ import type { Card } from '@/games/cards';
 import { DOMINICAN_PALETTE } from '../lib/dominicanPalette';
 import PlayingCard, { CardBack } from './PlayingCard';
 import type { TeamColor } from './table/teamColors';
+import { useT } from '../i18n';
 
 interface CaptureFlightProps {
   playerName: string;
@@ -14,6 +15,7 @@ interface CaptureFlightProps {
 
 /** Muestra la carta pública jugada y el resto de la captura como cartas ocultas. */
 export default function CaptureFlight({ playerName, card, capturedCount, virao, team }: CaptureFlightProps) {
+  const t = useT();
   const visibleBacks = Math.min(capturedCount, 5);
 
   return (
@@ -41,7 +43,7 @@ export default function CaptureFlight({ playerName, card, capturedCount, virao, 
               className="rounded-full px-1.5 py-px text-[9px] font-extrabold leading-none"
               style={{ backgroundColor: team.main, color: team.ink }}
             >
-              {team.label}
+              {t(team.labelKey)}
             </span>
           )}
         </div>
@@ -55,7 +57,9 @@ export default function CaptureFlight({ playerName, card, capturedCount, virao, 
           </div>
         )}
         <span className="pb-1 text-[10px] font-extrabold text-amber-300">
-          {virao ? 'Virao' : `${capturedCount} carta${capturedCount === 1 ? '' : 's'}`}
+          {virao
+            ? t('results.virao')
+            : t(capturedCount === 1 ? 'results.capturedOne' : 'results.capturedMany', { count: capturedCount })}
         </span>
       </div>
     </div>

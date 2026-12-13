@@ -7,6 +7,9 @@ import { describe, it } from 'node:test';
 const waiting = readFileSync('src/components/WaitingRoom.tsx', 'utf8');
 const roomView = readFileSync('src/components/RoomView.tsx', 'utf8');
 const roomChat = readFileSync('src/components/RoomChat.tsx', 'utf8');
+// Los textos de la interfaz viven ahora en el diccionario i18n: se comprueba
+// que el componente usa la clave y que el español sigue siendo el de siempre.
+const roomStrings = readFileSync('src/i18n/strings/room.ts', 'utf8');
 
 describe('sala de espera: las filas no cambian de tamaño', () => {
   it('el hueco vacío mide lo mismo que la fila de un jugador', () => {
@@ -27,7 +30,12 @@ describe('sala de espera: las filas no cambian de tamaño', () => {
 
   it('la nota de matchmaking no cambia cada segundo', () => {
     assert.ok(!waiting.includes('Si no se llena en ${secondsLeft}'), 'la nota ya no lleva los segundos dentro');
-    assert.ok(waiting.includes('Si no se llena, se completa con bots'), 'la nota es un texto fijo; los segundos ya se ven grandes debajo');
+    assert.ok(!waiting.includes("t('room.matchmakingBotsNote',"), 'la nota no recibe los segundos como parámetro');
+    assert.ok(waiting.includes("t('room.matchmakingBotsNote')"), 'la nota es un texto fijo; los segundos ya se ven grandes debajo');
+    assert.ok(
+      roomStrings.includes("'room.matchmakingBotsNote': 'Si no se llena, se completa con bots y la partida empieza sola.'"),
+      'la nota sigue diciendo «Si no se llena, se completa con bots…» en español',
+    );
   });
 
   it('la cuenta atrás es monoespaciada y con dos cifras', () => {

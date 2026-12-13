@@ -1,4 +1,5 @@
 import type { GameId } from '../games/shared';
+import type { TranslationKey } from '../i18n';
 
 /**
  * Misiones diarias y semanales: objetivos que se cumplen jugando y pagan monedas al reclamarlos.
@@ -16,8 +17,13 @@ export interface MissionDef {
   id: string;
   period: MissionPeriod;
   kind: MissionKind;
+  /** Título en español (compatibilidad); al pintar se usa `titleKey`. */
   title: string;
+  /** Descripción en español (compatibilidad); al pintar se usa `descriptionKey`. */
   description: string;
+  /** Claves i18n del título y la descripción: se traducen al pintar, no aquí. */
+  titleKey: TranslationKey;
+  descriptionKey: TranslationKey;
   /** Cuánto hay que hacer para completarla. */
   target: number;
   /** Monedas al reclamarla. */
@@ -43,24 +49,24 @@ export interface MissionsState {
 
 /** Fondo de misiones diarias: cada día se eligen 3. */
 export const DAILY_MISSIONS: MissionDef[] = [
-  { id: 'd-win1', period: 'daily', kind: 'win', title: 'Primera victoria', description: 'Gana 1 partida en cualquier modo.', target: 1, reward: 30 },
-  { id: 'd-win2', period: 'daily', kind: 'win', title: 'En racha', description: 'Gana 2 partidas en cualquier modo.', target: 2, reward: 40 },
-  { id: 'd-play3', period: 'daily', kind: 'play', title: 'A calentar', description: 'Juega 3 partidas en cualquier modo.', target: 3, reward: 25 },
-  { id: 'd-play5', period: 'daily', kind: 'play', title: 'Sesión larga', description: 'Juega 5 partidas en cualquier modo.', target: 5, reward: 40 },
-  { id: 'd-modes2', period: 'daily', kind: 'modesPlayed', title: 'Explorador', description: 'Juega en 2 modos distintos.', target: 2, reward: 30 },
-  { id: 'd-capture15', period: 'daily', kind: 'capture', title: 'Cazador', description: 'Captura 15 cartas en el Casino.', target: 15, reward: 35, game: 'casino' },
-  { id: 'd-virao1', period: 'daily', kind: 'virao', title: 'Mesa limpia', description: 'Haz 1 virao en el Casino.', target: 1, reward: 40, game: 'casino' },
-  { id: 'd-win-casino', period: 'daily', kind: 'win', title: 'Rey del Casino', description: 'Gana 1 partida de Casino.', target: 1, reward: 35, game: 'casino' },
+  { id: 'd-win1', period: 'daily', kind: 'win', title: 'Primera victoria', description: 'Gana 1 partida en cualquier modo.', titleKey: 'profile.missionDWin1Title', descriptionKey: 'profile.missionDWin1Description', target: 1, reward: 30 },
+  { id: 'd-win2', period: 'daily', kind: 'win', title: 'En racha', description: 'Gana 2 partidas en cualquier modo.', titleKey: 'profile.missionDWin2Title', descriptionKey: 'profile.missionDWin2Description', target: 2, reward: 40 },
+  { id: 'd-play3', period: 'daily', kind: 'play', title: 'A calentar', description: 'Juega 3 partidas en cualquier modo.', titleKey: 'profile.missionDPlay3Title', descriptionKey: 'profile.missionDPlay3Description', target: 3, reward: 25 },
+  { id: 'd-play5', period: 'daily', kind: 'play', title: 'Sesión larga', description: 'Juega 5 partidas en cualquier modo.', titleKey: 'profile.missionDPlay5Title', descriptionKey: 'profile.missionDPlay5Description', target: 5, reward: 40 },
+  { id: 'd-modes2', period: 'daily', kind: 'modesPlayed', title: 'Explorador', description: 'Juega en 2 modos distintos.', titleKey: 'profile.missionDModes2Title', descriptionKey: 'profile.missionDModes2Description', target: 2, reward: 30 },
+  { id: 'd-capture15', period: 'daily', kind: 'capture', title: 'Cazador', description: 'Captura 15 cartas en el Casino.', titleKey: 'profile.missionDCapture15Title', descriptionKey: 'profile.missionDCapture15Description', target: 15, reward: 35, game: 'casino' },
+  { id: 'd-virao1', period: 'daily', kind: 'virao', title: 'Mesa limpia', description: 'Haz 1 virao en el Casino.', titleKey: 'profile.missionDVirao1Title', descriptionKey: 'profile.missionDVirao1Description', target: 1, reward: 40, game: 'casino' },
+  { id: 'd-win-casino', period: 'daily', kind: 'win', title: 'Rey del Casino', description: 'Gana 1 partida de Casino.', titleKey: 'profile.missionDWinCasinoTitle', descriptionKey: 'profile.missionDWinCasinoDescription', target: 1, reward: 35, game: 'casino' },
 ];
 
 /** Fondo de misiones semanales: cada semana se eligen 3. */
 export const WEEKLY_MISSIONS: MissionDef[] = [
-  { id: 'w-win5', period: 'weekly', kind: 'win', title: 'Campeón semanal', description: 'Gana 5 partidas en cualquier modo.', target: 5, reward: 150 },
-  { id: 'w-play15', period: 'weekly', kind: 'play', title: 'Maratonista', description: 'Juega 15 partidas en cualquier modo.', target: 15, reward: 120 },
-  { id: 'w-modes3', period: 'weekly', kind: 'modesWon', title: 'Todoterreno', description: 'Gana en 3 modos distintos.', target: 3, reward: 150 },
-  { id: 'w-capture60', period: 'weekly', kind: 'capture', title: 'Cazador experto', description: 'Captura 60 cartas en el Casino.', target: 60, reward: 130, game: 'casino' },
-  { id: 'w-virao3', period: 'weekly', kind: 'virao', title: 'Rey del virao', description: 'Haz 3 viraos en el Casino.', target: 3, reward: 140, game: 'casino' },
-  { id: 'w-win-casino3', period: 'weekly', kind: 'win', title: 'Casino a fondo', description: 'Gana 3 partidas de Casino.', target: 3, reward: 120, game: 'casino' },
+  { id: 'w-win5', period: 'weekly', kind: 'win', title: 'Campeón semanal', description: 'Gana 5 partidas en cualquier modo.', titleKey: 'profile.missionWWin5Title', descriptionKey: 'profile.missionWWin5Description', target: 5, reward: 150 },
+  { id: 'w-play15', period: 'weekly', kind: 'play', title: 'Maratonista', description: 'Juega 15 partidas en cualquier modo.', titleKey: 'profile.missionWPlay15Title', descriptionKey: 'profile.missionWPlay15Description', target: 15, reward: 120 },
+  { id: 'w-modes3', period: 'weekly', kind: 'modesWon', title: 'Todoterreno', description: 'Gana en 3 modos distintos.', titleKey: 'profile.missionWModes3Title', descriptionKey: 'profile.missionWModes3Description', target: 3, reward: 150 },
+  { id: 'w-capture60', period: 'weekly', kind: 'capture', title: 'Cazador experto', description: 'Captura 60 cartas en el Casino.', titleKey: 'profile.missionWCapture60Title', descriptionKey: 'profile.missionWCapture60Description', target: 60, reward: 130, game: 'casino' },
+  { id: 'w-virao3', period: 'weekly', kind: 'virao', title: 'Rey del virao', description: 'Haz 3 viraos en el Casino.', titleKey: 'profile.missionWVirao3Title', descriptionKey: 'profile.missionWVirao3Description', target: 3, reward: 140, game: 'casino' },
+  { id: 'w-win-casino3', period: 'weekly', kind: 'win', title: 'Casino a fondo', description: 'Gana 3 partidas de Casino.', titleKey: 'profile.missionWWinCasino3Title', descriptionKey: 'profile.missionWWinCasino3Description', target: 3, reward: 120, game: 'casino' },
 ];
 
 export const MISSIONS_PER_PERIOD = 3;

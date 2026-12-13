@@ -2,13 +2,29 @@ import { useEffect, useState } from 'react';
 import { Check, Copy, Play, Share2, Users, X } from 'lucide-react';
 import { canStartGame, GAMES } from '@/games';
 import { QUICKPLAY_WAIT_MS } from '@/games/roomService';
-import type { Player } from '@/games/shared';
+import type { GameId, Player } from '@/games/shared';
 import { createRoomInviteUrl } from '@/lib/invitation';
 import type { RoomRow } from '@/lib/rooms';
 import Avatar from './avatar/Avatar';
 import MatchmakingAnimation from './MatchmakingAnimation';
 import { resolveAvatarCode } from './avatar/resolve';
 import { GAME_ENVIRONMENTS } from '@/lib/visualPrefs';
+import { t as translate, useT, type TranslationKey } from '../i18n';
+
+// La descripción y el nº de jugadores vienen de la lógica compartida (games/index.ts, en español):
+// se mapean aquí por modo, igual que en GameCards, para mostrarlos en el idioma elegido.
+const TAGLINE_KEY: Record<GameId, TranslationKey> = {
+  casino: 'casino.taglineCasino',
+  tresydos: 'casino.taglineTresYDos',
+  cagao: 'casino.taglineCagao',
+  robaito: 'casino.taglineRobaito',
+};
+const PLAYER_COUNT_KEY: Record<GameId, TranslationKey> = {
+  casino: 'casino.playersCasino',
+  tresydos: 'casino.players2to4',
+  cagao: 'casino.players2to6',
+  robaito: 'casino.players2to4',
+};
 
 interface WaitingRoomProps {
   room: RoomRow;
@@ -21,6 +37,7 @@ interface WaitingRoomProps {
 }
 
 export default function WaitingRoom({ room, myId, busy, onStart, matchmaking = false, onLeave }: WaitingRoomProps) {
+  const t = useT();
   const isHost = room.players[0]?.id === myId;
   const info = GAMES[room.game];
   const env = GAME_ENVIRONMENTS[room.game];
@@ -67,22 +84,24 @@ export default function WaitingRoom({ room, myId, busy, onStart, matchmaking = f
   };
 
   const shareInvite = async () => {
-    const text = inviteUrl ? `¡Juega ${info.name} conmigo! Código: ${room.code}` : `¡Juega ${info.name} conmigo! Código de la sala: ${room.code}`;
+    const text = inviteUrl
+      ? t('room.shareTextWithUrl', { game: info.name, code: room.code })
+      : t('room.shareTextNoUrl', { game: info.name, code: room.code });
     try {
       if (navigator.share) {
         await navigator.share({
-          title: `Invitación a ${info.name}`,
+          title: t('room.shareTitle', { game: info.name }),
           text,
           ...(inviteUrl ? { url: inviteUrl } : {}),
         });
-        setShareMessage(inviteUrl ? 'Invitación compartida' : 'Código compartido; configura el enlace público para incluir una URL');
+        setShareMessage(inviteUrl ? t('room.inviteShared') : t('room.codeSharedNoUrl'));
       } else {
         await copyText(inviteUrl ? `${text}\n${inviteUrl}` : text);
-        setShareMessage(inviteUrl ? 'Enlace y código copiados' : 'Código copiado; configura el enlace público para compartir una URL');
+        setShareMessage(inviteUrl ? t('room.linkAndCodeCopied') : t('room.codeCopiedNoUrl'));
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      setShareMessage('No se pudo compartir. Copia el código de la sala.');
+      setShareMessage(t('room.shareFailed'));
     }
     window.setTimeout(() => setShareMessage(null), 3000);
   };
@@ -99,17 +118,17 @@ export default function WaitingRoom({ room, myId, busy, onStart, matchmaking = f
         }}
       >
         <p className="room-waiting-mode-name text-xs font-extrabold leading-tight tracking-wide text-white sm:text-sm">{info.name}</p>
-        <p className="room-waiting-mode-tagline text-[11px] leading-tight text-white/85 sm:text-xs">{info.tagline}</p>
+        <p className="room-waiting-mode-tagline text-[11px] leading-tight text-white/85 sm:text-xs">{t(TAGLINE_KEY[room.game])}</p>
       </div>
       {matchmaking ? (
         <div className="room-waiting-info flex flex-col items-center gap-2 self-start wood-panel p-3 sm:gap-4 sm:p-5">
           <MatchmakingAnimation playersFound={room.players.length} maxPlayers={info.maxPlayers} secondsLeft={secondsLeft} />
           <div className="space-y-1 text-center">
-            <p className="text-xs font-bold text-amber-200 sm:text-sm">Buscando jugadores en línea…</p>
+            <p className="text-xs font-bold text-amber-200 sm:text-sm">{t('room.searchingPlayers')}</p>
             <p className="room-waiting-matchmaking-note text-xs text-amber-100/85 sm:text-sm">
               {secondsLeft > 0
-                ? 'Si no se llena, se completa con bots y la partida empieza sola.'
-                : 'Completando la mesa con bots…'}
+                ? t('room.matchmakingBotsNote')
+                : t('room.fillingWithBots')}
             </p>
           </div>
           <p className="font-mono text-[clamp(1.5rem,8vw,2.25rem)] font-semibold tracking-[0.2em] text-amber-300">
@@ -123,15 +142,15 @@ export default function WaitingRoom({ room, myId, busy, onStart, matchmaking = f
               className="btn-wood inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-transform active:scale-95 sm:min-h-[44px] sm:gap-2 sm:px-3 sm:py-2 sm:text-sm"
             >
               <X className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              Cancelar búsqueda
+              {t('room.cancelSearch')}
             </button>
           )}
         </div>
       ) : (
         <div className="room-waiting-info flex flex-col gap-2 self-start wood-panel p-3 sm:gap-4 sm:p-5">
           <div className="space-y-1">
-            <p className="text-xs font-bold text-amber-200 sm:text-sm">Sala de {info.name}</p>
-            <p className="text-xs text-amber-100/85 sm:text-sm">Comparte este código con tus amigos para que entren.</p>
+            <p className="text-xs font-bold text-amber-200 sm:text-sm">{t('room.roomOfGame', { game: info.name })}</p>
+            <p className="text-xs text-amber-100/85 sm:text-sm">{t('room.shareCodeHint')}</p>
           </div>
         <div className="room-waiting-code space-y-2">
           <p className="font-mono text-[clamp(1.5rem,8vw,2.25rem)] font-semibold tracking-[0.2em] text-amber-300 sm:tracking-[0.3em]">{room.code}</p>
@@ -141,7 +160,7 @@ export default function WaitingRoom({ room, myId, busy, onStart, matchmaking = f
             className="btn-wood inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-transform active:scale-95 sm:min-h-[44px] sm:gap-2 sm:px-3 sm:py-2 sm:text-sm"
           >
             {copied ? <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Copy className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
-            {copied ? 'Código copiado' : 'Copiar código'}
+            {copied ? t('room.codeCopied') : t('room.copyCode')}
           </button>
           <button
             type="button"
@@ -149,7 +168,7 @@ export default function WaitingRoom({ room, myId, busy, onStart, matchmaking = f
             className="btn-gold inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-extrabold transition-transform active:scale-95 sm:min-h-[44px] sm:gap-2 sm:px-3 sm:py-2 sm:text-sm"
           >
             <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            Compartir invitación
+            {t('room.shareInvite')}
           </button>
           {/* El hueco del mensaje siempre está reservado: si aparece solo al compartir, la sala se mueve. */}
           <p role="status" className="min-h-8 text-xs text-amber-200">{shareMessage ?? '\u00A0'}</p>
@@ -159,10 +178,10 @@ export default function WaitingRoom({ room, myId, busy, onStart, matchmaking = f
 
       <div className="room-waiting-player-panel wood-panel space-y-2 p-3 sm:space-y-4 sm:p-5">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-amber-50 sm:text-lg">Jugadores</h2>
+          <h2 className="text-base font-extrabold text-amber-50 sm:text-lg">{t('room.players')}</h2>
           <span className="inline-flex items-center gap-1.5 text-xs text-amber-100/70 sm:text-sm">
             <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            {room.players.length} de {info.maxPlayers}
+            {t('room.playersOfMax', { count: room.players.length, max: info.maxPlayers })}
           </span>
         </div>
 
@@ -175,15 +194,15 @@ export default function WaitingRoom({ room, myId, busy, onStart, matchmaking = f
               key={`empty-${i}`}
               className="room-waiting-empty-slot flex min-h-9 items-center rounded-xl border border-dashed border-amber-200/30 px-3 py-1.5 text-sm text-amber-100/50 sm:min-h-[44px]"
             >
-              Esperando jugador...
+              {t('room.waitingPlayer')}
             </li>
           ))}
         </ul>
 
         <p className="text-[11px] leading-tight text-amber-100/70 sm:text-sm">
           {canStart
-            ? 'Ya hay suficientes jugadores. Cuando estén listos, empiecen.'
-            : `Para empezar se necesitan ${info.playerCountLabel.toLowerCase()}.`}
+            ? t('room.enoughPlayers')
+            : t('room.playersNeeded', { label: t(PLAYER_COUNT_KEY[room.game]).toLowerCase() })}
         </p>
 
         {isHost ? (
@@ -194,11 +213,11 @@ export default function WaitingRoom({ room, myId, busy, onStart, matchmaking = f
             className="room-waiting-start btn-gold flex min-h-10 w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-extrabold transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[44px] sm:px-4 sm:py-3 sm:text-sm"
           >
             <Play className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            {busy ? 'Repartiendo...' : 'Empezar partida'}
+            {busy ? t('room.dealing') : t('room.startMatch')}
           </button>
         ) : (
           <p className="room-waiting-start-message rounded-xl bg-black/30 px-3 py-2 text-center text-xs text-amber-100/80 sm:px-4 sm:py-3 sm:text-sm">
-            Esperando a que {room.players[0]?.name} empiece la partida.
+            {t('room.waitingHostStart', { name: room.players[0]?.name ?? '' })}
           </p>
         )}
       </div>
@@ -220,16 +239,17 @@ async function copyText(text: string): Promise<void> {
   input.select();
   const copied = document.execCommand('copy');
   input.remove();
-  if (!copied) throw new Error('No se pudo copiar la invitación.');
+  if (!copied) throw new Error(translate('room.copyInviteFailed'));
 }
 
 function PlayerRow({ player, index, isMe, compact }: { player: Player; index: number; isMe: boolean; compact: boolean }) {
+  const t = useT();
   return (
     <li className="room-waiting-player-row flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg bg-black/25 px-2 py-1 ring-1 ring-amber-200/15 sm:min-h-[44px] sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-1.5">
       <Avatar code={resolveAvatarCode(player, isMe)} photoUrl={player.photoUrl} className="h-7 w-7 shrink-0 border-2 border-amber-900/70 sm:h-8 sm:w-8" />
       <span className="min-w-0 flex-1 truncate text-xs font-bold text-amber-50 sm:text-sm">{player.name}</span>
-      {index === 0 && !compact && <span className="shrink-0 rounded-md bg-amber-400/20 px-1 py-0.5 text-[9px] font-bold text-amber-200 sm:px-1.5 sm:text-[10px]">Anfitrión</span>}
-      {isMe && <span className="shrink-0 text-[10px] font-bold text-lime-400 sm:text-xs">Tú</span>}
+      {index === 0 && !compact && <span className="shrink-0 rounded-md bg-amber-400/20 px-1 py-0.5 text-[9px] font-bold text-amber-200 sm:px-1.5 sm:text-[10px]">{t('room.host')}</span>}
+      {isMe && <span className="shrink-0 text-[10px] font-bold text-lime-400 sm:text-xs">{t('common.you')}</span>}
     </li>
   );
 }

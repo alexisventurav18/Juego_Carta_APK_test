@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Star } from 'lucide-react';
 import { useGameSounds } from '@/hooks/useGameSounds';
 import { MAX_LEVEL, xpGainPhases, xpToNextLevel, type XpGain } from '../lib/experience';
+import { useT } from '../i18n';
 
 /**
  * Barra de experiencia animada de la celebración de victoria.
@@ -21,6 +22,7 @@ interface XpGainBarProps {
 }
 
 export default function XpGainBar({ xpGain }: XpGainBarProps) {
+  const t = useT();
   const { playSound } = useGameSounds();
   const segments = useMemo(
     () => (xpGain === null || xpGain.gained <= 0 ? [] : xpGainPhases(xpGain)),
@@ -105,7 +107,7 @@ export default function XpGainBar({ xpGain }: XpGainBarProps) {
   return (
     <div
       role="status"
-      aria-label={`+${xpGain.gained} XP, nivel ${xpGain.levelAfter}`}
+      aria-label={t('results.xpAria', { xp: xpGain.gained, level: xpGain.levelAfter })}
       className="xp-gain-bar mx-auto w-full max-w-xs space-y-1.5 text-center"
     >
       <p className="flex items-center justify-center gap-1.5 text-base font-extrabold text-sky-300">
@@ -122,15 +124,15 @@ export default function XpGainBar({ xpGain }: XpGainBarProps) {
       </div>
       <p className="text-xs font-bold text-amber-100/80">
         {isMaxLevel
-          ? 'Nivel máximo'
-          : `Nv. ${currentLevel} · ${intoLevel} / ${needed} XP`}
+          ? t('results.maxLevel')
+          : t('results.levelProgress', { level: currentLevel, into: intoLevel, needed })}
       </p>
       {burst !== null && (
         <p
           className="text-lg font-black text-amber-300 drop-shadow-[0_2px_12px_rgba(252,211,77,0.6)]"
           style={{ animation: 'victory-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both' }}
         >
-          ¡Subiste al nivel {burst}!
+          {t('results.levelUp', { level: burst })}
         </p>
       )}
     </div>

@@ -5,6 +5,8 @@ import type { Card } from '@/games/cards';
 import type { GameId } from '@/games/shared';
 import PlayingCard from '../cagao/PlayingCard';
 import { WoodFrame } from '../cagao/CardAssets';
+import { TARGET_WINS } from '@/games/tresYDos';
+import { useT } from '../../i18n';
 import { type PlayPractice, type TapPractice, TUTORIALS, type TutorialStep } from './steps';
 
 interface TutorialProps {
@@ -18,7 +20,8 @@ interface TutorialProps {
 const STAGE_VARS = { '--tut-h': 'clamp(56px, 21dvh, 124px)', '--tut-h-small': 'clamp(40px, 14dvh, 84px)' } as CSSProperties;
 
 function Feedback({ state, success, wrong }: { state: 'idle' | 'ok' | 'bad'; success: string; wrong: string }) {
-  if (state === 'idle') return <p className="text-[13px] text-amber-100/70">Pruébalo tú: es una práctica, no pasa nada si fallas.</p>;
+  const t = useT();
+  if (state === 'idle') return <p className="text-[13px] text-amber-100/70">{t('tutorial.tryIt')}</p>;
   return (
     <p
       role="status"
@@ -48,6 +51,7 @@ function PracticeCard({
   onClick?: () => void;
   heightVar?: string;
 }) {
+  const t = useT();
   const face = <PlayingCard card={card} faceDown={faceDown} heightVar={heightVar} plain />;
   return (
     <span className="flex flex-col items-center gap-1">
@@ -56,7 +60,7 @@ function PracticeCard({
           type="button"
           onClick={onClick}
           aria-pressed={selected}
-          aria-label={faceDown ? (label ?? 'Carta boca abajo') : undefined}
+          aria-label={faceDown ? (label ?? t('tutorial.faceDownCard')) : undefined}
           className={`touch-manipulation rounded-[calc(var(--tut-h)*0.07)] transition-transform duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 active:scale-95 ${
             selected ? '-translate-y-2 shadow-[0_0_0_2px_#facc15,0_10px_16px_rgba(0,0,0,0.55)]' : ''
           }`}
@@ -72,6 +76,7 @@ function PracticeCard({
 }
 
 function TapBoard({ practice }: { practice: TapPractice }) {
+  const t = useT();
   const [state, setState] = useState<'idle' | 'ok' | 'bad'>('idle');
   const [picked, setPicked] = useState<number | null>(null);
 
@@ -92,18 +97,19 @@ function TapBoard({ practice }: { practice: TapPractice }) {
               card={revealed ? practice.reveal! : card}
               faceDown={practice.faceDown && !revealed}
               selected={!practice.faceDown && picked === index}
-              label={practice.labels?.[index]}
+              label={practice.labels ? t(practice.labels[index]) : undefined}
               onClick={() => tap(card, index)}
             />
           );
         })}
       </div>
-      <Feedback state={state} success={practice.success} wrong={practice.wrong} />
+      <Feedback state={state} success={t(practice.success)} wrong={practice.wrong ? t(practice.wrong) : ''} />
     </div>
   );
 }
 
 function PlayBoard({ practice }: { practice: PlayPractice }) {
+  const t = useT();
   const [handId, setHandId] = useState<string | null>(null);
   const [tableIds, setTableIds] = useState<string[]>([]);
   const [state, setState] = useState<'idle' | 'ok' | 'bad'>('idle');
@@ -167,20 +173,21 @@ function PlayBoard({ practice }: { practice: PlayPractice }) {
       </div>
       <div className="flex items-center gap-2">
         <button type="button" onClick={run} disabled={done} className="btn-gold min-h-[38px] touch-manipulation rounded-lg px-4 text-sm font-extrabold active:scale-95 disabled:opacity-50">
-          {practice.action}
+          {t(practice.action)}
         </button>
         {(state !== 'idle' || handId) && (
-          <button type="button" onClick={reset} aria-label="Reiniciar la práctica" className="btn-wood grid h-[38px] w-[38px] place-items-center rounded-lg active:scale-95">
+          <button type="button" onClick={reset} aria-label={t('tutorial.restartPractice')} className="btn-wood grid h-[38px] w-[38px] place-items-center rounded-lg active:scale-95">
             <RotateCcw className="h-4 w-4" />
           </button>
         )}
       </div>
-      <Feedback state={state} success={practice.success} wrong={practice.wrong} />
+      <Feedback state={state} success={t(practice.success)} wrong={practice.wrong ? t(practice.wrong) : ''} />
     </div>
   );
 }
 
 function Demo({ demo }: { demo: NonNullable<TutorialStep['demo']> }) {
+  const t = useT();
   return (
     <div className="flex flex-col items-center gap-3" style={STAGE_VARS}>
       {demo.map((row, i) => (
@@ -190,7 +197,7 @@ function Demo({ demo }: { demo: NonNullable<TutorialStep['demo']> }) {
               <PracticeCard key={c.id} card={c} faceDown={row.faceDown} heightVar={demo.length > 1 ? '--tut-h-small' : '--tut-h'} />
             ))}
           </div>
-          {row.caption && <span className="text-[13px] font-bold text-amber-200">{row.caption}</span>}
+          {row.caption && <span className="text-[13px] font-bold text-amber-200">{t(row.caption)}</span>}
         </div>
       ))}
     </div>
@@ -202,6 +209,7 @@ function Demo({ demo }: { demo: NonNullable<TutorialStep['demo']> }) {
  * pequeñas prácticas para tocar. El botón "Saltar" está siempre visible arriba a la derecha.
  */
 export default function Tutorial({ game, onClose, onPlay }: TutorialProps) {
+  const t = useT();
   const steps = TUTORIALS[game];
   const [index, setIndex] = useState(0);
   const step = steps[index];
@@ -219,7 +227,7 @@ export default function Tutorial({ game, onClose, onPlay }: TutorialProps) {
   }, [onClose, steps.length]);
 
   return (
-    <div className="wood-stage fixed inset-0 z-[90] overflow-hidden" role="dialog" aria-modal="true" aria-label={`Tutorial de ${info.name}`}>
+    <div className="wood-stage fixed inset-0 z-[90] overflow-hidden" role="dialog" aria-modal="true" aria-label={t('tutorial.title', { game: info.name })}>
       <WoodFrame />
       <div
         className="absolute"
@@ -233,9 +241,9 @@ export default function Tutorial({ game, onClose, onPlay }: TutorialProps) {
         <div className="wood-panel flex h-full min-h-0 flex-col gap-2 p-[clamp(8px,2dvh,16px)]">
           <header className="flex shrink-0 items-center justify-between gap-3">
             <div className="min-w-0 leading-tight">
-              <h2 className="truncate text-[clamp(14px,3.8dvh,20px)] font-extrabold text-amber-50">Tutorial de {info.name}</h2>
+              <h2 className="truncate text-[clamp(14px,3.8dvh,20px)] font-extrabold text-amber-50">{t('tutorial.title', { game: info.name })}</h2>
               <p className="text-[13px] text-amber-100/70">
-                Paso {index + 1} de {steps.length}
+                {t('tutorial.stepOf', { current: index + 1, total: steps.length })}
               </p>
             </div>
             {/* Siempre a la vista: se puede salir en cualquier paso. */}
@@ -245,16 +253,17 @@ export default function Tutorial({ game, onClose, onPlay }: TutorialProps) {
               className="btn-wood flex min-h-[40px] shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 text-sm font-bold active:scale-95"
             >
               <X className="h-4 w-4" aria-hidden />
-              Saltar
+              {t('tutorial.skip')}
             </button>
           </header>
 
           <div key={index} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-[46%]">
-              <h3 className="text-[clamp(16px,4.4dvh,24px)] font-extrabold leading-tight text-amber-300">{step.title}</h3>
+              <h3 className="text-[clamp(16px,4.4dvh,24px)] font-extrabold leading-tight text-amber-300">{t(step.title)}</h3>
               {step.body.map((paragraph) => (
                 <p key={paragraph} className="text-[clamp(13px,3dvh,15px)] leading-relaxed text-amber-50/95">
-                  {paragraph}
+                  {/* {wins} solo lo usa un párrafo de Tres y Dos; pasarlo siempre es inocuo. */}
+                  {t(paragraph, { wins: TARGET_WINS })}
                 </p>
               ))}
             </div>
@@ -263,7 +272,7 @@ export default function Tutorial({ game, onClose, onPlay }: TutorialProps) {
               {step.practice?.kind === 'play' && <PlayBoard practice={step.practice} />}
               {!step.practice && step.demo && <Demo demo={step.demo} />}
               {!step.practice && !step.demo && (
-                <p className="px-4 py-6 text-center text-sm text-amber-100/70">Sigue con el tutorial.</p>
+                <p className="px-4 py-6 text-center text-sm text-amber-100/70">{t('tutorial.keepGoing')}</p>
               )}
             </div>
           </div>
@@ -276,7 +285,7 @@ export default function Tutorial({ game, onClose, onPlay }: TutorialProps) {
               className="btn-wood flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-lg px-3 text-sm font-bold active:scale-95 disabled:opacity-40"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden />
-              Atrás
+              {t('common.back')}
             </button>
             <div className="flex items-center gap-1.5" aria-hidden>
               {steps.map((_, i) => (
@@ -292,7 +301,7 @@ export default function Tutorial({ game, onClose, onPlay }: TutorialProps) {
                     className="btn-gold flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-lg px-3 text-sm font-extrabold active:scale-95"
                   >
                     <Bot className="h-4 w-4" aria-hidden />
-                    Jugar ahora
+                    {t('tutorial.playNow')}
                   </button>
                 )}
                 <button
@@ -301,7 +310,7 @@ export default function Tutorial({ game, onClose, onPlay }: TutorialProps) {
                   className={`${onPlay ? 'btn-wood font-bold' : 'btn-gold font-extrabold'} flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-lg px-3 text-sm active:scale-95`}
                 >
                   <Check className="h-4 w-4" aria-hidden />
-                  Terminar
+                  {t('tutorial.finish')}
                 </button>
               </div>
             ) : (
@@ -310,7 +319,7 @@ export default function Tutorial({ game, onClose, onPlay }: TutorialProps) {
                 onClick={() => setIndex((i) => i + 1)}
                 className="btn-gold flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-lg px-3 text-sm font-extrabold active:scale-95"
               >
-                Siguiente
+                {t('tutorial.next')}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </button>
             )}

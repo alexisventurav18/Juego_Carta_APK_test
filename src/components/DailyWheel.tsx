@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { Coins, Flame, Gift, Sparkles, Trophy, X } from 'lucide-react';
-import { claimDailyPrize, DAILY_WHEEL_PRIZES, rollDailyPrize } from '@/lib/economy';
-import { WHEEL_COLORS, WHEEL_LABEL_COLORS } from '../lib/dominicanPalette';
-import { useGameSounds } from '@/hooks/useGameSounds';
-import { vibrate } from '@/lib/haptics';
-import RewardedDoubleButton from './RewardedDoubleButton';
+import { useEffect, useRef, useState } from "react";
+import { Coins, Flame, Gift, Sparkles, Trophy, X } from "lucide-react";
+import {
+  claimDailyPrize,
+  DAILY_WHEEL_PRIZES,
+  rollDailyPrize,
+} from "@/lib/economy";
+import { WHEEL_COLORS, WHEEL_LABEL_COLORS } from "../lib/dominicanPalette";
+import { useGameSounds } from "@/hooks/useGameSounds";
+import { vibrate } from "@/lib/haptics";
+import RewardedDoubleButton from "./RewardedDoubleButton";
+import { useT, type TranslationKey } from "../i18n";
 
 /** Colores de los segmentos, en el mismo orden que DAILY_WHEEL_PRIZES: un color distinto por premio. */
 const SEGMENT_COLORS = WHEEL_COLORS;
@@ -19,12 +24,16 @@ const SPIN_MS = 2900;
 function wheelBackground(): string {
   const step = 360 / DAILY_WHEEL_PRIZES.length;
   const stops = DAILY_WHEEL_PRIZES.map(
-    (prize, i) => `${SEGMENT_COLORS[i % SEGMENT_COLORS.length]} ${i * step}deg ${(i + 1) * step}deg`,
+    (prize, i) =>
+      `${SEGMENT_COLORS[i % SEGMENT_COLORS.length]} ${i * step}deg ${
+        (i + 1) * step
+      }deg`
   );
-  return `conic-gradient(${stops.join(', ')})`;
+  return `conic-gradient(${stops.join(", ")})`;
 }
 
 export default function DailyWheel({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const { playSound } = useGameSounds();
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
@@ -33,7 +42,7 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
   // Extra de la racha diaria y logros que se desbloquearon al girar.
   const [streakBonus, setStreakBonus] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
-  const [unlockedTitles, setUnlockedTitles] = useState<string[]>([]);
+  const [unlockedTitles, setUnlockedTitles] = useState<TranslationKey[]>([]);
   // Duplicado con rewarded del premio de hoy (una sola vez por giro) y si
   // el último intento de anuncio no se completó (no se otorga nada).
   const [doubled, setDoubled] = useState(0);
@@ -58,7 +67,7 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
     const target = FULL_SPINS * 360 + (360 - center) + jitter;
     setPrize(amount);
     setSpinning(true);
-    playSound('cardShuffle');
+    playSound("cardShuffle");
     setRotation(target);
     timersRef.current.push(
       window.setTimeout(() => {
@@ -69,11 +78,11 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
           setGranted(claim.granted);
           setStreakBonus(claim.streakBonus);
           setStreakDays(claim.streakDays);
-          setUnlockedTitles(claim.achievements.map((a) => a.title));
-          playSound('coin');
+          setUnlockedTitles(claim.achievements.map((a) => a.titleKey));
+          playSound("coin");
           vibrate([20, 40, 30]);
         }
-      }, SPIN_MS + 120),
+      }, SPIN_MS + 120)
     );
   };
 
@@ -83,7 +92,7 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
-      aria-label="Rueda diaria"
+      aria-label={t("store.dailyWheel")}
     >
       {/* El panel nunca desborda la pantalla: la rueda se dimensiona con la
           medida menor entre ancho y alto, y el scroll interno solo queda como
@@ -95,7 +104,7 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Cerrar"
+          aria-label={t("common.close")}
           disabled={spinning}
           className="wood-chip absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-lg transition-transform active:scale-95 disabled:opacity-40"
         >
@@ -103,10 +112,15 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
         </button>
         <div>
           <p className="flex items-center justify-center gap-2 text-[clamp(1rem,3.6dvh,1.125rem)] font-extrabold text-amber-50 [@media(max-height:500px)]:text-sm [@media(max-height:500px)]:leading-tight">
-            <Gift className="h-[clamp(1rem,3.6dvh,1.25rem)] w-[clamp(1rem,3.6dvh,1.25rem)] text-amber-300" aria-hidden />
-            Rueda diaria
+            <Gift
+              className="h-[clamp(1rem,3.6dvh,1.25rem)] w-[clamp(1rem,3.6dvh,1.25rem)] text-amber-300"
+              aria-hidden
+            />
+            {t("store.dailyWheel")}
           </p>
-          <p className="mt-0.5 text-[clamp(0.75rem,2.8dvh,0.875rem)] text-amber-100/80 [@media(max-height:500px)]:text-[11px]">Gira y llévate monedas. Vuelve mañana por otra.</p>
+          <p className="mt-0.5 text-[clamp(0.75rem,2.8dvh,0.875rem)] text-amber-100/80 [@media(max-height:500px)]:text-[11px]">
+            {t("store.dailyWheelHint")}
+          </p>
         </div>
 
         {/* La rueda mide lo que quepa: el menor entre el ancho y el alto
@@ -132,7 +146,9 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
             style={{
               background: wheelBackground(),
               transform: `rotate(${rotation}deg)`,
-              transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.8, 0.08, 1)` : undefined,
+              transition: spinning
+                ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.8, 0.08, 1)`
+                : undefined,
             }}
           >
             {/* Separadores finos entre segmentos: con un color distinto por
@@ -143,7 +159,7 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
               className="pointer-events-none absolute inset-0 rounded-full"
               style={{
                 background:
-                  'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.6) 0deg 1.5deg, transparent 1.5deg 72deg)',
+                  "repeating-conic-gradient(from 0deg, rgba(255,255,255,0.6) 0deg 1.5deg, transparent 1.5deg 72deg)",
               }}
             />
             {/* Cada etiqueta va en un envoltorio de tamaño completo que rota
@@ -165,11 +181,14 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
                 >
                   <span
                     className="absolute left-1/2 top-[10%] -translate-x-1/2 whitespace-nowrap text-[clamp(0.65rem,3dvh,0.875rem)] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]"
-                    style={{ color: SEGMENT_LABEL_COLORS[i % SEGMENT_LABEL_COLORS.length] }}
+                    style={{
+                      color:
+                        SEGMENT_LABEL_COLORS[i % SEGMENT_LABEL_COLORS.length],
+                    }}
                   >
                     <span
                       style={{
-                        display: 'inline-block',
+                        display: "inline-block",
                         transform: `rotate(${-angle - rotation}deg)`,
                         transition: spinning
                           ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.8, 0.08, 1)`
@@ -193,42 +212,66 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
 
         {granted !== null ? (
           <div className="space-y-2 [@media(max-height:500px)]:space-y-1">
-            <p className="text-[clamp(1.05rem,4dvh,1.25rem)] font-extrabold text-amber-300 [@media(max-height:500px)]:text-base">¡Te ganaste +{granted} monedas!</p>
+            <p className="text-[clamp(1.05rem,4dvh,1.25rem)] font-extrabold text-amber-300 [@media(max-height:500px)]:text-base">
+              {t("store.wheelWon", { granted })}
+            </p>
             {streakBonus > 0 && (
-              <p className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-orange-300 sm:text-sm [@media(max-height:500px)]:text-[11px]" role="status">
+              <p
+                className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-orange-300 sm:text-sm [@media(max-height:500px)]:text-[11px]"
+                role="status"
+              >
                 <Flame className="h-4 w-4 shrink-0" aria-hidden />
-                Racha de {streakDays} {streakDays === 1 ? 'día' : 'días'}: +{streakBonus} extra por tu racha
+                {t(
+                  streakDays === 1
+                    ? "store.streakOneDay"
+                    : "store.streakManyDays",
+                  {
+                    days: streakDays,
+                    bonus: streakBonus,
+                  }
+                )}
               </p>
             )}
             {unlockedTitles.length > 0 && (
-              <p className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-amber-200 sm:text-sm [@media(max-height:500px)]:text-[11px]" role="status">
+              <p
+                className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-amber-200 sm:text-sm [@media(max-height:500px)]:text-[11px]"
+                role="status"
+              >
                 <Trophy className="h-4 w-4 shrink-0" aria-hidden />
-                ¡Logro desbloqueado: {unlockedTitles.join(', ')}! Reclámalo en Logros.
+                {t("store.achievementUnlocked", {
+                  titles: unlockedTitles.map((key) => t(key)).join(", "),
+                })}
               </p>
             )}
             {/* Duplicar el TOTAL ganado (premio + extra de racha) viendo un
                 anuncio rewarded completo. Una sola vez por giro; si el
                 anuncio no se completa no se otorga nada y se puede reintentar. */}
             {doubled > 0 && (
-              <p className="text-sm font-extrabold text-emerald-300 [@media(max-height:500px)]:text-xs" role="status">
-                ¡Duplicado! +{doubled} monedas extra
+              <p
+                className="text-sm font-extrabold text-emerald-300 [@media(max-height:500px)]:text-xs"
+                role="status"
+              >
+                {t("store.doubledExtra", { doubled })}
               </p>
             )}
             {doubleFailed && doubled === 0 && (
-              <p className="text-xs font-bold text-amber-100/70 [@media(max-height:500px)]:text-[11px]" role="status">
-                No se pudo ver el anuncio completo: no se duplicó nada. Puedes intentarlo de nuevo.
+              <p
+                className="text-xs font-bold text-amber-100/70 [@media(max-height:500px)]:text-[11px]"
+                role="status"
+              >
+                {t("store.doubleAdFailed")}
               </p>
             )}
             <div className="flex gap-2">
               {doubled === 0 && (
                 <RewardedDoubleButton
                   baseAmount={granted}
-                  label="Duplicar"
+                  label={t("store.double")}
                   onResult={(extra, rewarded) => {
                     if (rewarded && extra > 0) {
                       setDoubled(extra);
                       setDoubleFailed(false);
-                      playSound('coin');
+                      playSound("coin");
                       vibrate([20, 40, 30]);
                     } else if (!rewarded) {
                       setDoubleFailed(true);
@@ -242,7 +285,7 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
                 onClick={onClose}
                 className="btn-gold min-h-[clamp(40px,9dvh,44px)] flex-1 rounded-lg px-6 py-2.5 text-sm font-extrabold transition-transform active:scale-95 [@media(max-height:500px)]:min-h-[36px]"
               >
-                A jugar
+                {t("store.letsPlay")}
               </button>
             </div>
           </div>
@@ -254,7 +297,7 @@ export default function DailyWheel({ onClose }: { onClose: () => void }) {
             className="btn-gold flex min-h-[clamp(40px,9dvh,48px)] w-full touch-manipulation items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-[clamp(0.875rem,3.2dvh,1rem)] font-extrabold transition-transform active:scale-95 disabled:opacity-60 [@media(max-height:500px)]:min-h-[36px]"
           >
             <Coins className="h-5 w-5" aria-hidden />
-            {spinning ? 'Girando...' : 'Girar la rueda'}
+            {spinning ? t("store.spinning") : t("store.spinWheel")}
           </button>
         )}
       </div>

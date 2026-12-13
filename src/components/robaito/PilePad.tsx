@@ -1,5 +1,6 @@
 import type { Card } from '@/games/cards';
 import PlayingCard from '../cagao/PlayingCard';
+import { useT } from '../../i18n';
 
 interface PilePadProps {
   /** Paquete del jugador: la cima es la última carta. Las de abajo pueden llegar ocultas. */
@@ -24,11 +25,24 @@ const MAX_LAYERS = 3;
  * contador con todas las que tiene. Las capas de atrás solo dan sensación de grosor.
  */
 export default function PilePad({ pile, name, targeted = false, mine = false, registerRef, showLabel = true }: PilePadProps) {
+  const t = useT();
   const top = pile[pile.length - 1] ?? null;
   const layers = Math.min(Math.max(pile.length - 1, 0), MAX_LAYERS);
 
   return (
-    <div className="flex min-w-0 flex-col items-center gap-0.5" role="group" aria-label={`Paquete de ${mine ? 'ti' : name}: ${pile.length} cartas`}>
+    <div
+      className="flex min-w-0 flex-col items-center gap-0.5"
+      role="group"
+      aria-label={
+        mine
+          ? pile.length === 1
+            ? t('robaito.pileAriaMineOne')
+            : t('robaito.pileAriaMineMany', { count: pile.length })
+          : pile.length === 1
+            ? t('robaito.pileAriaOtherOne', { name })
+            : t('robaito.pileAriaOtherMany', { name, count: pile.length })
+      }
+    >
       <div ref={registerRef} className="relative" style={{ paddingRight: layers * 3, paddingBottom: layers * 3 }}>
         {targeted && <span aria-hidden className="gold-glow pointer-events-none absolute -inset-[30%] rounded-full" />}
         {top ? (
@@ -72,7 +86,7 @@ export default function PilePad({ pile, name, targeted = false, mine = false, re
           superior no se dibuja (showLabel={false}): el nombre ya va en la placa de al lado. */}
       {showLabel && (
         <span className="max-w-24 truncate whitespace-nowrap rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-bold leading-none text-amber-100 sm:text-[11px]">
-          {mine ? 'Tu paquete' : name}
+          {mine ? t('robaito.yourPile') : name}
         </span>
       )}
     </div>

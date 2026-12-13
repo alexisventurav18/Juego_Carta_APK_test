@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, BellOff, Check, ChevronRight, CloudDownload, Copy, Gamepad2, KeyRound, Music, Settings, ShoppingBag, Volume2, VolumeX, X, Zap } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronRight, CloudDownload, Copy, Gamepad2, KeyRound, Languages, Music, Settings, ShoppingBag, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { useGameSounds } from '@/hooks/useGameSounds';
 import { useGamepadStatus } from '@/hooks/useGamepad';
 import { copyText } from '@/lib/clipboard';
@@ -8,6 +8,7 @@ import { requestNotificationPermission } from '@/lib/notify';
 import { getIdentityForRecovery, getSyncStatus } from '@/lib/progress';
 import { encodeRecoveryCode } from '@/lib/recoveryCode';
 import { usePrefs } from '@/lib/soundPrefs';
+import { localeFor, setLanguage, useLanguage, useT, type Language } from '../../i18n';
 import { OPEN_RECOVERY_EVENT } from '../RecoveryModal';
 import { OPEN_STORE_EVENT } from '../Store';
 
@@ -87,8 +88,39 @@ function Row({ icon, title, hint, control, children }: { icon: ReactNode; title:
   );
 }
 
-/** Panel de opciones: audio, avisos y personalización visual. */
+/** Selector de idioma: Español / English, aplicado al instante. */
+function LanguageSwitch({ language, label }: { language: Language; label: string }) {
+  const options: { value: Language; text: string }[] = [
+    { value: 'es', text: 'Español' },
+    { value: 'en', text: 'English' },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex shrink-0 items-center gap-0.5 rounded-lg bg-black/40 p-0.5 ring-1 ring-amber-200/15"
+    >
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={language === option.value}
+          onClick={() => setLanguage(option.value)}
+          className={`min-h-[36px] touch-manipulation rounded-md px-3 text-[13px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 ${
+            language === option.value ? 'bg-amber-400 text-amber-950' : 'text-amber-100/70 active:scale-95'
+          }`}
+        >
+          {option.text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Panel de opciones: idioma, audio, avisos y personalización visual. */
 export default function OptionsModal({ onClose }: OptionsModalProps) {
+  const t = useT();
+  const language = useLanguage();
   const { prefs, update } = usePrefs();
   const { playSound } = useGameSounds();
   const { connected: gamepadConnected, id: gamepadId } = useGamepadStatus();
@@ -156,12 +188,12 @@ export default function OptionsModal({ onClose }: OptionsModalProps) {
         <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
           <h2 id={titleId} className="flex items-center gap-2 text-base font-extrabold text-amber-50">
             <Settings className="h-4 w-4 text-amber-300" aria-hidden />
-            Opciones
+            {t('common.options')}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar opciones"
+            aria-label={t('options.close')}
             className="wood-chip grid h-9 w-9 shrink-0 place-items-center rounded-lg active:scale-95"
           >
             <X className="h-4 w-4" />
@@ -170,51 +202,58 @@ export default function OptionsModal({ onClose }: OptionsModalProps) {
 
         <div className="min-h-0 space-y-1.5 overflow-y-auto pr-1">
           <Row
+            icon={<Languages className="h-4 w-4" />}
+            title={t('options.language')}
+            hint={t('options.languageHint')}
+            control={<LanguageSwitch language={language} label={t('options.language')} />}
+          />
+
+          <Row
             icon={prefs.notifications ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
-            title="Notificaciones"
-            hint="Consejos, avisos de la mesa y aviso de tu turno"
-            control={<Switch checked={prefs.notifications} onChange={toggleNotifications} label="Notificaciones" />}
+            title={t('options.notifications')}
+            hint={t('options.notificationsHint')}
+            control={<Switch checked={prefs.notifications} onChange={toggleNotifications} label={t('options.notifications')} />}
           />
 
           <Row
             icon={prefs.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            title="Silenciar todo"
-            hint="Apaga la música y los efectos"
-            control={<Switch checked={prefs.muted} onChange={(value) => update({ muted: value })} label="Silenciar todo el audio" />}
+            title={t('options.muteAll')}
+            hint={t('options.muteAllHint')}
+            control={<Switch checked={prefs.muted} onChange={(value) => update({ muted: value })} label={t('options.muteAllLabel')} />}
           >
             <Slider
               value={prefs.master}
               onChange={(value) => update({ master: value })}
               onCommit={() => playSound('cardSlide')}
-              label="Volumen general"
+              label={t('options.masterVolume')}
               disabled={prefs.muted}
             />
           </Row>
 
           <Row
             icon={<Music className="h-4 w-4" />}
-            title="Música de fondo"
-            control={<Switch checked={prefs.musicOn} onChange={(value) => update({ musicOn: value })} label="Música de fondo" />}
+            title={t('options.music')}
+            control={<Switch checked={prefs.musicOn} onChange={(value) => update({ musicOn: value })} label={t('options.music')} />}
           >
             <Slider
               value={prefs.music}
               onChange={(value) => update({ music: value })}
-              label="Volumen de la música"
+              label={t('options.musicVolume')}
               disabled={prefs.muted || !prefs.musicOn}
             />
           </Row>
 
           <Row
             icon={<Zap className="h-4 w-4" />}
-            title="Efectos y tonos"
-            hint="Cartas, pares, victoria"
-            control={<Switch checked={prefs.sfxOn} onChange={(value) => update({ sfxOn: value })} label="Efectos de sonido" />}
+            title={t('options.effects')}
+            hint={t('options.effectsHint')}
+            control={<Switch checked={prefs.sfxOn} onChange={(value) => update({ sfxOn: value })} label={t('options.effectsLabel')} />}
           >
             <Slider
               value={prefs.sfx}
               onChange={(value) => update({ sfx: value })}
               onCommit={() => playSound('pairMatch')}
-              label="Volumen de efectos"
+              label={t('options.effectsVolume')}
               disabled={prefs.muted || !prefs.sfxOn}
             />
           </Row>
@@ -225,16 +264,16 @@ export default function OptionsModal({ onClose }: OptionsModalProps) {
               sitios. Un toque más para llegar, a cambio de una sola tienda. */}
           <Row
             icon={<ShoppingBag className="h-4 w-4" />}
-            title="Apariencia"
-            hint="Dorsos, mesas y fondos de la Tienda"
+            title={t('options.appearance')}
+            hint={t('options.appearanceHint')}
             control={
               <button
                 type="button"
                 onClick={openStore}
-                aria-label="Abrir la Tienda para cambiar la apariencia"
+                aria-label={t('options.openStoreLabel')}
                 className="btn-wood flex min-h-[36px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-3 text-[13px] font-bold transition-transform active:scale-95"
               >
-                Abrir Tienda
+                {t('options.openStore')}
                 <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
               </button>
             }
@@ -247,28 +286,28 @@ export default function OptionsModal({ onClose }: OptionsModalProps) {
               de zona y Start para el menú. */}
           <Row
             icon={<Gamepad2 className="h-4 w-4" />}
-            title="Jugar con mando"
+            title={t('options.gamepad')}
             hint={
               gamepadConnected
-                ? `Mando conectado: ${gamepadId ?? 'sin nombre'}`
-                : 'Conecta un mando por Bluetooth o USB y juega sin tocar la pantalla'
+                ? t('options.gamepadConnected', { name: gamepadId ?? t('options.gamepadUnnamed') })
+                : t('options.gamepadHint')
             }
           >
             <ul className="space-y-0.5 text-[11px] leading-relaxed text-amber-100/75">
               <li>
-                <b className="text-amber-200">Cruceta / stick:</b> moverse por la pantalla
+                <b className="text-amber-200">{t('options.gamepadHelpDpadKey')}</b> {t('options.gamepadHelpDpad')}
               </li>
               <li>
-                <b className="text-amber-200">A:</b> elegir lo que está marcado{' '}
-                <b className="text-amber-200">· B:</b> atrás
+                <b className="text-amber-200">A:</b> {t('options.gamepadHelpA')}{' '}
+                <b className="text-amber-200">· B:</b> {t('options.gamepadHelpB')}
               </li>
               <li>
-                <b className="text-amber-200">X:</b> acción principal (Capturar, Botar, Robar){' '}
-                <b className="text-amber-200">· Y:</b> acción secundaria (Tirar, Robar del Pozo)
+                <b className="text-amber-200">X:</b> {t('options.gamepadHelpX')}{' '}
+                <b className="text-amber-200">· Y:</b> {t('options.gamepadHelpY')}
               </li>
               <li>
-                <b className="text-amber-200">LB / RB:</b> cambiar de zona (mano, mesa, botones){' '}
-                <b className="text-amber-200">· Start:</b> menú
+                <b className="text-amber-200">LB / RB:</b> {t('options.gamepadHelpBumpers')}{' '}
+                <b className="text-amber-200">· Start:</b> {t('options.gamepadHelpStart')}
               </li>
             </ul>
           </Row>
@@ -276,22 +315,20 @@ export default function OptionsModal({ onClose }: OptionsModalProps) {
           {/* Progreso en la nube: restaurar en este teléfono el progreso
               guardado con el código de respaldo de otro teléfono. El código
               también vive aquí (antes solo estaba en Perfil). */}
-          <section className="space-y-2 rounded-xl bg-black/25 p-3 ring-1 ring-amber-200/15" aria-label="Progreso en la nube">
+          <section className="space-y-2 rounded-xl bg-black/25 p-3 ring-1 ring-amber-200/15" aria-label={t('options.cloudProgress')}>
             <h3 className="flex items-center gap-2 text-sm font-bold text-amber-50">
               <CloudDownload className="h-4 w-4 text-amber-300" aria-hidden />
-              Progreso en la nube
+              {t('options.cloudProgress')}
             </h3>
             <p className="text-xs leading-relaxed text-amber-100/70">
-              Restaura tus monedas, nivel y cosméticos en este teléfono con el código de respaldo de tu otro
-              teléfono.
+              {t('options.cloudProgressHint')}
             </p>
             <p className="flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
               <KeyRound className="h-3.5 w-3.5" aria-hidden />
-              Mi código de respaldo
+              {t('options.myBackupCode')}
             </p>
             <p className="text-xs leading-relaxed text-amber-100/70">
-              Con este código recuperas tu progreso en otro teléfono. Guárdalo como una contraseña: quien lo
-              tenga puede entrar como tú. No lo compartas.
+              {t('options.myBackupCodeHint')}
             </p>
             {recoveryCode ? (
               <>
@@ -304,18 +341,18 @@ export default function OptionsModal({ onClose }: OptionsModalProps) {
                   className="btn-wood flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95"
                 >
                   {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-                  {copied ? 'Copiado' : 'Copiar código'}
+                  {copied ? t('options.copied') : t('options.copyCode')}
                 </button>
               </>
             ) : (
-              <p className="text-xs text-amber-100/70">No se pudo generar el código en este momento.</p>
+              <p className="text-xs text-amber-100/70">{t('options.noCode')}</p>
             )}
             <p className="text-xs font-bold text-amber-100/70">
               {sync.hasConflict
-                ? `Hay una copia más reciente en la nube (${formatSyncDate(sync.conflictAt)}). Usa «Recuperar mi progreso» para verla.`
+                ? t('options.syncConflict', { date: formatSyncDate(sync.conflictAt) })
                 : sync.lastSyncedAt
-                  ? `Último respaldo: ${formatSyncDate(sync.lastSyncedAt)}.`
-                  : 'Aún no hay respaldo en la nube: se sube solo cuando ganas o compras algo.'}
+                  ? t('options.syncLast', { date: formatSyncDate(sync.lastSyncedAt) })
+                  : t('options.noBackupYet')}
             </p>
             <button
               type="button"
@@ -323,7 +360,7 @@ export default function OptionsModal({ onClose }: OptionsModalProps) {
               className="btn-gold flex min-h-[40px] w-full touch-manipulation items-center justify-center gap-2 rounded-lg px-3 text-sm font-extrabold transition-transform active:scale-[0.98]"
             >
               <CloudDownload className="h-4 w-4 shrink-0" aria-hidden />
-              Recuperar mi progreso
+              {t('options.recoverProgress')}
             </button>
           </section>
         </div>
@@ -335,7 +372,7 @@ export default function OptionsModal({ onClose }: OptionsModalProps) {
 
 function formatSyncDate(timestamp: number | null): string {
   if (!timestamp) return '';
-  return new Date(timestamp).toLocaleDateString('es-DO', {
+  return new Date(timestamp).toLocaleDateString(localeFor(), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

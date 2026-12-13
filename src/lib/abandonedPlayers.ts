@@ -1,4 +1,5 @@
 import { isBotPlayer, type Player } from '../games/shared';
+import { t } from '../i18n';
 
 /**
  * Nombres de los jugadores humanos que fueron sustituidos por un bot entre
@@ -22,8 +23,8 @@ export function detectAbandonedPlayers(prev: Player[] | null, next: Player[]): s
 
 /** Texto del aviso de abandono, con uno o varios nombres. */
 export function abandonNoticeText(names: string[]): string {
-  if (names.length === 1) return `${names[0]} abandonó la partida. Un bot ocupa su lugar.`;
+  if (names.length === 1) return t('room.abandonNoticeOne', { name: names[0] });
   const last = names[names.length - 1];
   const rest = names.slice(0, -1).join(', ');
-  return `${rest} y ${last} abandonaron la partida. Un bot ocupa el lugar de cada uno.`;
+  return t('room.abandonNoticeMany', { names: rest, last });
 }

@@ -4,6 +4,7 @@ import Avatar from '../avatar/Avatar';
 import { OpponentFan } from './Fans';
 import type { TeamColor } from '../table/teamColors';
 import type { SeatSide } from './types';
+import { useT } from '../../i18n';
 
 interface SeatPlaqueProps {
   name: string;
@@ -36,11 +37,12 @@ interface SeatPlaqueProps {
  * antes medía 21 px en una línea de 12 px y el contador parecía colgar fuera de la placa.
  */
 function PacketIcon({ count, compact = false }: { count: number; compact?: boolean }) {
+  const t = useT();
   return (
     <span
       role="img"
-      aria-label={`${count} en paquete`}
-      title={`${count} en paquete`}
+      aria-label={t('cagao.packetCount', { count })}
+      title={t('cagao.packetCount', { count })}
       className={`relative inline-flex shrink-0 items-center justify-center ${compact ? 'h-[14px] w-[11px]' : 'h-[16px] w-[13px]'}`}
     >
       <span aria-hidden className="absolute inset-0 translate-x-[1px] -translate-y-[1px] rounded-[2px] bg-amber-100/50" />
@@ -59,11 +61,12 @@ function PacketIcon({ count, compact = false }: { count: number; compact?: boole
 /** Insignia de nivel: estrella + número, compacta para caber junto al nombre sin empujar nada fuera.
     El número tiene ancho fijo para dos cifras: al subir de nivel 9 a 10 la placa no crece. */
 function LevelBadge({ level, compact = false }: { level: number; compact?: boolean }) {
+  const t = useT();
   return (
     <span
       role="img"
-      aria-label={`Nivel ${level}`}
-      title={`Nivel ${level}`}
+      aria-label={`${t('common.level')} ${level}`}
+      title={`${t('common.level')} ${level}`}
       className={`flex shrink-0 items-center gap-0.5 rounded-full bg-sky-400/20 px-1 py-px font-extrabold leading-none text-sky-200 ring-1 ring-sky-300/50 ${
         compact ? 'text-[9px]' : 'text-xs'
       }`}
@@ -76,6 +79,7 @@ function LevelBadge({ level, compact = false }: { level: number; compact?: boole
 
 /** Placa de madera con el avatar. Cuando es su turno se ilumina en dorado. */
 export function SeatPlaque({ name, avatar, photoUrl, isTurn, isVictim, out, isMe, compact = false, tag, team, packetCount, level }: SeatPlaqueProps) {
+  const t = useT();
   const plaqueStyle: CSSProperties | undefined = team
     ? { boxShadow: `inset 0 0 0 2px ${team.main}, inset 0 -4px 8px rgb(0 0 0 / 0.45), 0 3px 8px rgb(0 0 0 / 0.5)` }
     : undefined;
@@ -111,7 +115,7 @@ export function SeatPlaque({ name, avatar, photoUrl, isTurn, isVictim, out, isMe
           {/* El nombre tiene ancho fijo y se recorta: la insignia no se mueve y la placa no cambia
               de ancho con el nombre. */}
           <span className="flex min-w-0 items-center gap-1">
-            <span className={`w-[10ch] min-w-0 truncate font-bold text-amber-50 ${compact ? 'text-[clamp(9px,2.1dvh,12px)]' : 'text-[clamp(10px,2.8dvh,14px)]'}`}>{isMe ? 'Tú' : name}</span>
+            <span className={`w-[10ch] min-w-0 truncate font-bold text-amber-50 ${compact ? 'text-[clamp(9px,2.1dvh,12px)]' : 'text-[clamp(10px,2.8dvh,14px)]'}`}>{isMe ? t('common.you') : name}</span>
             {level !== undefined && <LevelBadge level={level} compact={compact} />}
           </span>
           {/*
@@ -123,7 +127,7 @@ export function SeatPlaque({ name, avatar, photoUrl, isTurn, isVictim, out, isMe
             {out ? (
               <>
                 <Check className="h-3 w-3 shrink-0" aria-hidden />
-                <span>Salvó</span>
+                <span>{t('cagao.safe')}</span>
               </>
             ) : hasSubLine ? (
               <>
@@ -132,14 +136,14 @@ export function SeatPlaque({ name, avatar, photoUrl, isTurn, isVictim, out, isMe
                     className="shrink-0 rounded px-1 text-[0.85em] font-extrabold leading-snug"
                     style={{ backgroundColor: team.main, color: team.ink }}
                   >
-                    {team.label}
+                    {t(team.labelKey)}
                   </span>
                 )}
                 {tag !== undefined && <span className="min-w-0 max-w-[9ch] truncate">{tag}</span>}
                 {packetCount !== undefined && <PacketIcon count={packetCount} compact={compact} />}
               </>
             ) : (
-              <span aria-hidden className="invisible">Salvó</span>
+              <span aria-hidden className="invisible">{t('cagao.safe')}</span>
             )}
           </span>
         </span>

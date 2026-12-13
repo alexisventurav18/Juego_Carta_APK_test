@@ -10,6 +10,7 @@ import {
 import type { Player } from '@/games/shared';
 import { CONFETTI_COLORS } from '../lib/dominicanPalette';
 import { PANEL_BUTTON } from './wood/styles';
+import { useT } from '../i18n';
 
 interface DealerRevealProps {
   players: Player[];
@@ -32,6 +33,7 @@ function makeConfetti() {
 }
 
 export default function DealerReveal({ players, dealer, onDone }: DealerRevealProps) {
+  const t = useT();
   const [highlight, setHighlight] = useState(-1);
   const [landed, setLanded] = useState(false);
   const [confetti] = useState(makeConfetti);
@@ -84,9 +86,9 @@ export default function DealerReveal({ players, dealer, onDone }: DealerRevealPr
         ))}
       <div className="wood-panel relative w-full max-w-md space-y-5 p-5 text-center sm:p-8">
         <div className="space-y-1">
-          <p className="text-sm font-semibold text-amber-200/80">Sorteo del repartidor</p>
+          <p className="text-sm font-semibold text-amber-200/80">{t('results.dealerDraw')}</p>
           <h2 className="text-2xl font-extrabold text-amber-50">
-            {landed ? `${players[dealer].name} reparte` : 'Eligiendo quién reparte...'}
+            {landed ? t('results.dealerIs', { name: players[dealer].name }) : t('results.choosingDealer')}
           </h2>
         </div>
         {/* La carta va saltando sobre la casilla señalada mientras dura el sorteo. */}
@@ -122,7 +124,7 @@ export default function DealerReveal({ players, dealer, onDone }: DealerRevealPr
         </ul>
         {landed && (
           <button type="button" onClick={onDone} className={`${PANEL_BUTTON} w-full`}>
-            Continuar
+            {t('common.continue')}
           </button>
         )}
       </div>

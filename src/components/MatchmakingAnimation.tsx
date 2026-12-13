@@ -7,15 +7,18 @@
  * indicador muestra cuántos jugadores ya hay en la mesa.
  */
 
-const STATUS_MESSAGES = [
-  'Buscando jugadores',
-  'Barajando el mazo',
-  'Buscando mesa',
-  'Repartiendo las cartas',
-] as const;
+import { useT, type TranslationKey } from '../i18n';
 
-/** Mensaje de estado según los segundos que lleva buscando (rota cada 5 s). */
-export function matchmakingStatus(elapsedSeconds: number): string {
+/** Claves de los mensajes de estado: se traducen al pintar, no en la constante. */
+const STATUS_MESSAGES = [
+  'menu.matchmakingPlayers',
+  'menu.matchmakingShuffling',
+  'menu.matchmakingTable',
+  'menu.matchmakingDealing',
+] as const satisfies readonly TranslationKey[];
+
+/** Clave del mensaje de estado según los segundos que lleva buscando (rota cada 5 s). */
+export function matchmakingStatus(elapsedSeconds: number): (typeof STATUS_MESSAGES)[number] {
   const index = Math.floor(Math.max(0, elapsedSeconds) / 5) % STATUS_MESSAGES.length;
   return STATUS_MESSAGES[index];
 }
@@ -32,9 +35,10 @@ interface MatchmakingAnimationProps {
 }
 
 export default function MatchmakingAnimation({ playersFound, maxPlayers, secondsLeft, waitSeconds = 30 }: MatchmakingAnimationProps) {
+  const t = useT();
   // secondsLeft cambia cada segundo desde WaitingRoom, así que el mensaje
   // rota solo con derivarlo del tiempo transcurrido: sin estado ni temporizador.
-  const status = matchmakingStatus(Math.max(0, waitSeconds - secondsLeft));
+  const status = t(matchmakingStatus(Math.max(0, waitSeconds - secondsLeft)));
 
   return (
     <div className="flex flex-col items-center gap-2 text-center" role="status" aria-live="polite">
@@ -60,7 +64,7 @@ export default function MatchmakingAnimation({ playersFound, maxPlayers, seconds
         </span>
       </p>
       <p className="matchmaking-players text-xs text-amber-100/80">
-        {playersFound} de {maxPlayers} jugadores en la mesa
+        {t('menu.matchmakingCount', { found: playersFound, max: maxPlayers })}
       </p>
 
       {/* Progreso de la espera: se llena mientras corre la cuenta atrás. */}

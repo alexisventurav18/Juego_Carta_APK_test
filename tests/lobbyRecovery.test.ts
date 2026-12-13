@@ -9,6 +9,8 @@ const lobby = readFileSync('src/components/Lobby.tsx', 'utf8');
 const options = readFileSync('src/components/options/OptionsModal.tsx', 'utf8');
 const recovery = readFileSync('src/components/RecoveryModal.tsx', 'utf8');
 const profile = readFileSync('src/components/ProfileModal.tsx', 'utf8');
+const optionsStrings = readFileSync('src/i18n/strings/options.ts', 'utf8');
+const profileStrings = readFileSync('src/i18n/strings/profile.ts', 'utf8');
 
 /**
  * "Recuperar mi progreso" vive en Opciones, no en el menú: su fila en la
@@ -20,6 +22,7 @@ const profile = readFileSync('src/components/ProfileModal.tsx', 'utf8');
 describe('recuperar progreso: en Opciones, no en la columna del menú', () => {
   it('el menú ya no tiene la fila de recuperar (la columna vuelve a caber)', () => {
     assert.ok(!lobby.includes('Recuperar mi progreso'), 'el menú no muestra la opción');
+    assert.ok(!lobby.includes('options.recoverProgress'), 'el menú no usa la clave options.recoverProgress');
     assert.ok(
       !lobby.includes('onClick={() => setRecoveryOpen(true)}'),
       'ningún botón del menú abre la recuperación (solo el listener del evento)',
@@ -45,11 +48,23 @@ describe('recuperar progreso: en Opciones, no en la columna del menú', () => {
   });
 
   it('Opciones tiene su propio apartado de progreso en la nube con el botón', () => {
-    assert.ok(options.includes('Progreso en la nube'), 'el apartado existe');
-    assert.ok(options.includes('Recuperar mi progreso'), 'el botón existe');
+    assert.ok(options.includes("t('options.cloudProgress')"), 'el apartado existe (options.cloudProgress)');
     assert.ok(
-      options.includes('código de respaldo'),
-      'el apartado explica que usa el código de respaldo',
+      optionsStrings.includes("'options.cloudProgress': 'Progreso en la nube'"),
+      'diccionario options: options.cloudProgress sigue diciendo "Progreso en la nube"',
+    );
+    assert.ok(options.includes("t('options.recoverProgress')"), 'el botón existe (options.recoverProgress)');
+    assert.ok(
+      optionsStrings.includes("'options.recoverProgress': 'Recuperar mi progreso'"),
+      'diccionario options: options.recoverProgress sigue diciendo "Recuperar mi progreso"',
+    );
+    assert.ok(
+      options.includes("t('options.cloudProgressHint')"),
+      'el apartado explica que usa el código de respaldo (options.cloudProgressHint)',
+    );
+    assert.ok(
+      optionsStrings.includes('con el código de respaldo de tu otro teléfono'),
+      'diccionario options: la explicación sigue mencionando el código de respaldo',
     );
   });
 
@@ -72,7 +87,12 @@ describe('recuperar progreso: en Opciones, no en la columna del menú', () => {
   });
 
   it('el aviso de conflicto del perfil apunta a Opciones, no al menú', () => {
-    assert.ok(profile.includes('en Opciones para verla'), 'el aviso apunta a Opciones');
+    assert.ok(profile.includes("t('profile.syncConflict'"), 'el aviso usa profile.syncConflict');
+    assert.ok(
+      profileStrings.includes('en Opciones para verla'),
+      'diccionario profile: el aviso apunta a Opciones',
+    );
     assert.ok(!profile.includes('en el menú para verla'), 'el aviso ya no apunta al menú');
+    assert.ok(!profileStrings.includes('en el menú para verla'), 'diccionario profile: el aviso ya no apunta al menú');
   });
 });

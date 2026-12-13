@@ -12,6 +12,9 @@ const casinoTable = readFileSync('src/components/CasinoTable.tsx', 'utf8');
 const tresYDosTable = readFileSync('src/components/TresYDosTable.tsx', 'utf8');
 const cagaoTable = readFileSync('src/components/cagao/GameTable.tsx', 'utf8');
 const robaitoTable = readFileSync('src/components/robaito/RobaitoTable.tsx', 'utf8');
+// Los textos de la interfaz viven ahora en el diccionario i18n: se comprueba
+// que el componente usa la clave y que el español sigue siendo el de siempre.
+const roomStrings = readFileSync('src/i18n/strings/room.ts', 'utf8');
 
 /**
  * Revancha online: al terminar una partida online, cada humano ve
@@ -42,7 +45,8 @@ describe('revancha online: botón en el fin de partida', () => {
   });
 
   it('el botón "Jugar otra partida" del anfitrión sigue existiendo (sin regresión)', () => {
-    assert.ok(roomView.includes('Jugar otra partida'), 'resultFooter intacto');
+    assert.ok(roomView.includes("t('room.playAnother')"), 'resultFooter intacto');
+    assert.ok(roomStrings.includes("'room.playAnother': 'Jugar otra partida'"), 'el botón sigue diciendo «Jugar otra partida» en español');
   });
 });
 
@@ -77,8 +81,10 @@ describe('revancha online: aviso a los demás', () => {
 
 describe('revancha online: unirse con un toque', () => {
   it('el aviso trae "Unirse a la revancha" y "Descartar"', () => {
-    assert.ok(roomView.includes('Unirse a la revancha'), 'botón de unirse');
-    assert.ok(roomView.includes('Descartar'), 'botón de descartar');
+    assert.ok(roomView.includes("t('room.joinRematch')"), 'botón de unirse');
+    assert.ok(roomStrings.includes("'room.joinRematch': 'Unirse a la revancha'"), 'el botón sigue diciendo «Unirse a la revancha» en español');
+    assert.ok(roomView.includes("t('room.dismiss')"), 'botón de descartar');
+    assert.ok(roomStrings.includes("'room.dismiss': 'Descartar'"), 'el botón sigue diciendo «Descartar» en español');
   });
 
   it('el aviso solo se muestra en el fin de partida', () => {

@@ -25,6 +25,7 @@ import { TB_DROP, TB_FORM, TB_MAIN, TB_SING } from './table/styles';
 import { useDealFlights } from './table/useDealFlights';
 import { centerOf, useFlights } from './table/useFlights';
 import { PANEL_BUTTON, PANEL_BUTTON_QUIET } from './wood/styles';
+import { useT } from '../i18n';
 
 interface TresYDosTableProps {
   state: TresYDosState;
@@ -72,6 +73,7 @@ export default function TresYDosTable({
   onRematch,
   onDealingChange,
 }: TresYDosTableProps) {
+  const t = useT();
   const [cardId, setCardId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [dealerOpen, setDealerOpen] = useState(state.roundNo === 1 && !state.players.some(isBotPlayer));
@@ -230,19 +232,26 @@ export default function TresYDosTable({
 
   const hint = (() => {
     if (!playing) return '';
-    if (deal.dealing) return 'Repartiendo las cartas...';
-    if (drawStep) return 'Tu turno: roba una carta del Monte o del Pozo.';
+    if (deal.dealing) return t('tresydos.dealingCards');
+    if (drawStep) return t('tresydos.hintDraw');
     if (discardStep) {
-      if (winningIds.length > 0) return '¡Tienes 3 y 2! Bota la carta sobrante para ganar.';
-      if (selected) return 'Dale a "Botar Carta" o arrástrala al Pozo.';
-      return 'Elige una carta de tu mano para botar al Pozo.';
+      if (winningIds.length > 0) return t('tresydos.hintWinning');
+      if (selected) return t('tresydos.hintDiscardSelected');
+      return t('tresydos.hintChooseDiscard');
     }
-    return `Turno de ${state.players[state.turn].name}...`;
+    return t('tresydos.turnOf', { name: state.players[state.turn].name });
   })();
 
-  const statusText = state.phase === 'gameOver' ? 'Fin' : state.phase === 'roundEnd' ? 'Fin de ronda' : deal.dealing ? 'Reparto' : '';
+  const statusText =
+    state.phase === 'gameOver'
+      ? t('tresydos.statusGameOver')
+      : state.phase === 'roundEnd'
+        ? t('tresydos.statusRoundEnd')
+        : deal.dealing
+          ? t('tresydos.statusDealing')
+          : '';
   const turnLabel =
-    playing && !deal.dealing ? (state.turn === seat ? 'Tu turno' : state.players[state.turn].name) : statusText;
+    playing && !deal.dealing ? (state.turn === seat ? t('tresydos.yourTurn') : state.players[state.turn].name) : statusText;
 
   const shownHand = useMemo(
     () => hand.filter((_, i) => deal.isHandDealt(seat, i)),
@@ -271,7 +280,7 @@ export default function TresYDosTable({
       pickable={false}
       onPick={() => undefined}
       registerAnchor={registerAnchor}
-      tag={`${state.wins[s]} ganadas`}
+      tag={t('tresydos.roundsWonTag', { count: state.wins[s] })}
       level={state.players[s].level}
     />
   );
@@ -292,7 +301,7 @@ export default function TresYDosTable({
         <>
           <span
             className={`${CORNER_CHIP} w-[6.75rem] cursor-default justify-center`}
-            title={`Ronda ${state.roundNo}. Rondas ganadas: ${state.wins[seat]} de ${TARGET_WINS}`}
+            title={t('tresydos.roundTitle', { round: state.roundNo, wins: state.wins[seat], target: TARGET_WINS })}
           >
             <Trophy className="h-4 w-4 text-amber-300" aria-hidden />
             R{state.roundNo} · {state.wins[seat]}/{TARGET_WINS}
@@ -329,7 +338,7 @@ export default function TresYDosTable({
                   type="button"
                   disabled={!canDrawDeck}
                   onClick={() => draw('deckDraw')}
-                  aria-label={`Robar del Monte (${deckDisplayCount} cartas)`}
+                  aria-label={t('tresydos.drawFromStockAria', { count: deckDisplayCount })}
                   className={`relative block touch-manipulation rounded-lg transition-transform duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 ${
                     canDrawDeck ? 'card-picked !translate-y-0 ring-yellow-400' : ''
                   }`}
@@ -350,7 +359,7 @@ export default function TresYDosTable({
               </div>
               {/* La etiqueta tiene su propia línea reservada bajo la carta: antes iba pegada con -mt-2
                   y la propia carta la tapaba a la mitad ("Monte" se leía "Monte" recortado). */}
-              <span className="mt-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold leading-none text-amber-100 sm:text-xs">Monte</span>
+              <span className="mt-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold leading-none text-amber-100 sm:text-xs">{t('tresydos.stockPile')}</span>
             </div>
 
             {/* Pozo */}
@@ -370,7 +379,7 @@ export default function TresYDosTable({
                     type="button"
                     disabled={!canDrawDiscard}
                     onClick={() => draw('discardDraw')}
-                    aria-label="Robar del Pozo"
+                    aria-label={t('tresydos.drawFromDiscardAria')}
                     className={`relative block touch-manipulation rounded-lg transition-transform duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 ${
                       canDrawDiscard ? 'card-picked !translate-y-0 ring-yellow-400' : ''
                     }`}
@@ -381,7 +390,7 @@ export default function TresYDosTable({
                   emptySlot
                 )}
               </div>
-              <span className="mt-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold leading-none text-amber-100 sm:text-xs">Pozo</span>
+              <span className="mt-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold leading-none text-amber-100 sm:text-xs">{t('tresydos.discardPile')}</span>
             </div>
           </div>
         </>
@@ -394,7 +403,7 @@ export default function TresYDosTable({
           isTurn={myTurn}
           out={false}
           isMe
-          tag={`${state.wins[seat]} ganadas`}
+          tag={t('tresydos.roundsWonTag', { count: state.wins[seat] })}
           level={state.players[seat].level}
         />
       }
@@ -408,7 +417,7 @@ export default function TresYDosTable({
           markedIds={markedIds}
           disabledIds={disabledIds}
           highlightId={discardStep ? state.drawnCardId : null}
-          highlightLabel="Recién tomada"
+          highlightLabel={t('tresydos.justDrawn')}
           interactive={myTurn}
           canDrag={(c) => discardStep && c.id !== forbiddenId}
           dropRef={boardRef}
@@ -432,20 +441,20 @@ export default function TresYDosTable({
                     }}
                     className={`${TB_SING} canta-pulse`}
                   >
-                    ¡Cantar 3 y 2!
+                    {t('tresydos.callThreeTwo')}
                   </button>
                 )}
                 <button type="button" onClick={() => selected && discardCard(selected)} disabled={!discardStep || !selected} data-gp-action="primary" className={TB_DROP}>
-                  Botar Carta
+                  {t('tresydos.discardCard')}
                 </button>
               </>
             ) : (
               <>
                 <button type="button" onClick={() => draw('deckDraw')} disabled={!canDrawDeck} data-gp-action="primary" className={TB_MAIN}>
-                  Robar del Monte
+                  {t('tresydos.drawFromStock')}
                 </button>
                 <button type="button" onClick={() => draw('discardDraw')} disabled={!canDrawDiscard} data-gp-action="secondary" className={TB_FORM}>
-                  Robar del Pozo
+                  {t('tresydos.drawFromDiscard')}
                 </button>
               </>
             )}
@@ -460,9 +469,9 @@ export default function TresYDosTable({
           {showEndNotice &&
             (iWon ? (
               <VictoryCelebration
-                title="¡CANTASTE!"
-                message={`Llegaste a ${TARGET_WINS} rondas ganadas y te llevaste la partida.`}
-                continueLabel="Continuar"
+                title={t('tresydos.youCalled')}
+                message={t('tresydos.wonMatchMessage', { target: TARGET_WINS })}
+                continueLabel={t('common.continue')}
                 rewardCoins={iWon ? (winReward?.coins ?? null) : null}
                 xpGain={iWon ? (winReward?.xpGain ?? null) : null}
                 onRematch={onRematch}
@@ -470,8 +479,8 @@ export default function TresYDosTable({
               />
             ) : (
               <DefeatNotice
-                message={`${winnerName} llegó primero a ${TARGET_WINS} rondas ganadas.`}
-                continueLabel="Continuar"
+                message={t('tresydos.rivalWonMatchMessage', { name: winnerName, target: TARGET_WINS })}
+                continueLabel={t('common.continue')}
                 onRematch={onRematch}
                 onContinue={() => setEndNoticeDismissedRound(state.roundNo)}
               />
@@ -487,11 +496,11 @@ export default function TresYDosTable({
                 <h2 className="text-sm font-extrabold sm:text-xl">
                   {state.phase === 'gameOver'
                     ? iWon
-                      ? '¡Ganaste la partida!'
-                      : `${winnerName} ganó la partida`
+                      ? t('tresydos.youWonMatch')
+                      : t('tresydos.rivalWonMatch', { name: winnerName })
                     : iWon
-                      ? '¡Cantaste 3 y 2!'
-                      : `¡${winnerName} cantó 3 y 2!`}
+                      ? t('tresydos.youCalledThreeTwo')
+                      : t('tresydos.rivalCalledThreeTwo', { name: winnerName })}
                 </h2>
                 <CompletionRow
                   show={
@@ -509,7 +518,7 @@ export default function TresYDosTable({
                     >
                       <span className="flex w-[5.5rem] shrink-0 items-center gap-1 text-left text-xs font-semibold sm:w-32 sm:text-base">
                         {s === state.winnerSeat && <Trophy className="h-3 w-3 shrink-0 text-amber-300" aria-hidden />}
-                        <span className="truncate">{s === seat ? 'Tú' : player.name}</span>
+                        <span className="truncate">{s === seat ? t('common.you') : player.name}</span>
                         <span className="shrink-0 text-amber-300">{state.wins[s]}</span>
                       </span>
                       <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
@@ -523,11 +532,11 @@ export default function TresYDosTable({
                 {state.phase === 'roundEnd' &&
                   (seat === nextDealer ? (
                     <button type="button" onClick={() => onMove({ type: 'nextRound' })} className={PANEL_BUTTON}>
-                      Repartir y seguir
+                      {t('tresydos.dealAndContinue')}
                     </button>
                   ) : (
                     <p className="text-xs text-amber-50/80 sm:text-sm">
-                      Esperando a {state.players[nextDealer].name} para repartir...
+                      {t('tresydos.waitingToDeal', { name: state.players[nextDealer].name })}
                     </p>
                   ))}
                 {state.phase === 'gameOver' && (
@@ -535,7 +544,7 @@ export default function TresYDosTable({
                     {resultFooter}
                     {onLeave && (
                       <button type="button" onClick={onLeave} className={PANEL_BUTTON_QUIET}>
-                        Salir
+                        {t('common.exit')}
                       </button>
                     )}
                   </div>

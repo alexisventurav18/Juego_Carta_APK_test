@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type R
 import { BookOpen, Bot, Coins, DoorOpen, Flame, Gift, Globe, GraduationCap, Maximize2, Medal, Minimize2, Pencil, RefreshCw, Settings, Spade, Star, Target, Trophy, Users, VolumeX, X, Zap } from 'lucide-react';
 import { GAMES } from '@/games';
 import type { GameId, Player } from '@/games/shared';
+import { TARGET_WINS } from '@/games/tresYDos';
 import { createRoom, friendsList, joinRoom, leaveRoom, quickplayRoom, tournamentInfo, type TournamentData } from '@/lib/rooms';
 import { getAccountPhotoUrl, getMyAvatar, getPlayerId, getStoredName, hasChosenAvatar, resetPlayerIdentity, storeAvatar, storeName } from '@/lib/identity';
 import { refreshAccountPhoto } from '@/lib/account';
@@ -31,6 +32,8 @@ import { WoodFrame } from './cagao/CardAssets';
 import GamepadStatus from './GamepadStatus';
 import GameCards from './GameCards';
 import type { OfflineSetup } from './OfflineBotGame';
+import { useT, type TranslationKey } from '../i18n';
+import { translateServerMessage } from '@/lib/functionsError';
 
 interface LobbyProps {
   initialJoinCode?: string;
@@ -39,6 +42,95 @@ interface LobbyProps {
 }
 
 const GAME_ORDER: GameId[] = ['casino', 'tresydos', 'cagao', 'robaito'];
+
+// Las reglas vienen de la lógica compartida (games/index.ts, en español, también
+// la usa el servidor): se mapean aquí por modo e índice para mostrarlas en el
+// idioma elegido sin tocar esa lógica. El orden de cada lista es el de
+// quickRules/rules de su modo; si algún día no coinciden en longitud, se pinta
+// el texto original (ver translatedRules).
+const QUICK_RULE_KEYS: Record<GameId, TranslationKey[]> = {
+  casino: [
+    'menu.quickRulesCasino1',
+    'menu.quickRulesCasino2',
+    'menu.quickRulesCasino3',
+    'menu.quickRulesCasino4',
+  ],
+  tresydos: [
+    'menu.quickRulesTresYDos1',
+    'menu.quickRulesTresYDos2',
+    'menu.quickRulesTresYDos3',
+    'menu.quickRulesTresYDos4',
+  ],
+  cagao: [
+    'menu.quickRulesCagao1',
+    'menu.quickRulesCagao2',
+    'menu.quickRulesCagao3',
+    'menu.quickRulesCagao4',
+  ],
+  robaito: [
+    'menu.quickRulesRobaito1',
+    'menu.quickRulesRobaito2',
+    'menu.quickRulesRobaito3',
+    'menu.quickRulesRobaito4',
+  ],
+};
+const RULE_KEYS: Record<GameId, TranslationKey[]> = {
+  casino: [
+    'menu.rulesCasino1',
+    'menu.rulesCasino2',
+    'menu.rulesCasino3',
+    'menu.rulesCasino4',
+    'menu.rulesCasino5',
+    'menu.rulesCasino6',
+    'menu.rulesCasino7',
+    'menu.rulesCasino8',
+    'menu.rulesCasino9',
+    'menu.rulesCasino10',
+    'menu.rulesCasino11',
+    'menu.rulesCasino12',
+    'menu.rulesCasino13',
+    'menu.rulesCasino14',
+  ],
+  tresydos: [
+    'menu.rulesTresYDos1',
+    'menu.rulesTresYDos2',
+    'menu.rulesTresYDos3',
+    'menu.rulesTresYDos4',
+    'menu.rulesTresYDos5',
+    'menu.rulesTresYDos6',
+    'menu.rulesTresYDos7',
+  ],
+  cagao: [
+    'menu.rulesCagao1',
+    'menu.rulesCagao2',
+    'menu.rulesCagao3',
+    'menu.rulesCagao4',
+    'menu.rulesCagao5',
+    'menu.rulesCagao6',
+    'menu.rulesCagao7',
+  ],
+  robaito: [
+    'menu.rulesRobaito1',
+    'menu.rulesRobaito2',
+    'menu.rulesRobaito3',
+    'menu.rulesRobaito4',
+    'menu.rulesRobaito5',
+    'menu.rulesRobaito6',
+    'menu.rulesRobaito7',
+    'menu.rulesRobaito8',
+    'menu.rulesRobaito9',
+  ],
+};
+
+/** Reglas traducidas de un modo; si las claves no cuadran con las reglas, el texto original. */
+function translatedRules(
+  rules: string[],
+  keys: TranslationKey[],
+  t: ReturnType<typeof useT>,
+): string[] {
+  if (keys.length !== rules.length) return rules;
+  return keys.map((key) => t(key, { wins: TARGET_WINS }));
+}
 
 /** Medidas del marco del menú: más finas que las de la mesa para dejar sitio a las tarjetas. */
 const FRAME_VARS = {
@@ -52,12 +144,12 @@ function botOptions(game: GameId): number[] {
   return GAMES[game].playerCounts.map((count) => count - 1);
 }
 
-function botCaption(game: GameId, bots: number): string {
+function botCaption(game: GameId, bots: number, t: ReturnType<typeof useT>): string {
   // Corto y en una línea: la leyenda larga de Casino (dos líneas) hacía
   // crecer la fila de configuración y encogía las tarjetas de modo, que son
   // flex-1 y toman lo que sobra en vertical.
-  if (game === 'casino') return bots === 3 ? '2 contra 2 por equipos' : 'Uno contra uno';
-  return `${bots + 1} jugadores en la mesa, contándote a ti.`;
+  if (game === 'casino') return bots === 3 ? t('menu.botCaptionTeams') : t('menu.botCaptionOneOnOne');
+  return t('menu.botCaptionPlayers', { count: bots + 1 });
 }
 
 /** Última partida sin conexión: el botón "Jugar rápido" la repite sin configurar nada. */
@@ -94,6 +186,7 @@ const BTN = 'flex min-h-[clamp(36px,10dvh,46px)] touch-manipulation items-center
 const ICON_BTN = 'wood-chip grid h-[clamp(32px,9dvh,40px)] w-[clamp(32px,9dvh,40px)] shrink-0 touch-manipulation place-items-center rounded-lg transition-transform active:scale-95';
 
 export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: LobbyProps) {
+  const t = useT();
   const [name, setName] = useState(getStoredName);
   // La última partida sin conexión: el lobby abre en ese juego y "Jugar rápido" la repite.
   const [lastOffline, setLastOffline] = useState<LastOffline | null>(readLastOffline);
@@ -211,14 +304,24 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
     tournament === null
       ? null
       : tournament.status === 'upcoming'
-        ? `Torneo de ${GAMES[tournament.game].name} · empieza en ${formatCountdown(tournament.startsAt - now)}`
+        ? t('menu.tournamentStartsIn', {
+            game: GAMES[tournament.game].name,
+            countdown: formatCountdown(tournament.startsAt - now),
+          })
         : tournament.status === 'active'
-          ? `Torneo de ${GAMES[tournament.game].name} · termina en ${formatCountdown(tournament.endsAt - now)}${
-              tournamentSummary?.me ? ` · tus puntos: ${tournamentSummary.me.points}` : ''
-            }`
-          : `Torneo de ${GAMES[tournament.game].name} terminado${
-              tournamentSummary?.me?.rank ? ` · quedaste #${tournamentSummary.me.rank}` : ''
-            } · ver resultados`;
+          ? t('menu.tournamentEndsIn', {
+              game: GAMES[tournament.game].name,
+              countdown: formatCountdown(tournament.endsAt - now),
+              points: tournamentSummary?.me
+                ? t('menu.tournamentYourPoints', { points: tournamentSummary.me.points })
+                : '',
+            })
+          : t('menu.tournamentFinished', {
+              game: GAMES[tournament.game].name,
+              rank: tournamentSummary?.me?.rank
+                ? t('menu.tournamentYourRank', { rank: tournamentSummary.me.rank })
+                : '',
+            });
 
   const selectGame = (id: GameId) => {
     if (id !== game) playSound('cardSlide');
@@ -228,7 +331,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
 
   const run = async (kind: 'create' | 'join' | 'quickplay', action: (player: Player) => Promise<string>) => {
     if (!trimmedName) {
-      setError('Escribe tu nombre para continuar.');
+      setError(t('menu.nameRequired'));
       setPanel(kind === 'join' ? 'join' : null);
       return;
     }
@@ -247,7 +350,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
       onEnter(roomId);
     } catch (err) {
       if (token !== searchRef.current) return;
-      setError(err instanceof Error ? err.message : 'Algo salió mal. Inténtalo de nuevo.');
+      setError(err instanceof Error ? translateServerMessage(err.message) : t('menu.genericError'));
       setPanel(kind === 'join' ? 'join' : null);
     } finally {
       if (token === searchRef.current) setBusy(null);
@@ -269,7 +372,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
   const handleJoin = (event: FormEvent) => {
     event.preventDefault();
     if (!code.trim()) {
-      setError('Escribe el código de la sala.');
+      setError(t('menu.roomCodeRequired'));
       return;
     }
     void run('join', async (player) => (await joinRoom(code, player)).id);
@@ -317,7 +420,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
 
   const startOffline = () => {
     if (!trimmedName) {
-      setError('Escribe tu nombre para continuar.');
+      setError(t('menu.nameRequired'));
       return;
     }
     setError(null);
@@ -332,7 +435,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
   const quickPlay = () => {
     if (!lastOffline) return;
     if (!trimmedName) {
-      setError('Escribe tu nombre para continuar.');
+      setError(t('menu.nameRequired'));
       return;
     }
     setError(null);
@@ -358,8 +461,8 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
               <button
                 type="button"
                 onClick={() => setEditorOpen(true)}
-                aria-label="Editar mi avatar"
-                title="Editar mi avatar"
+                aria-label={t('menu.editAvatar')}
+                title={t('menu.editAvatar')}
                 className="relative shrink-0 touch-manipulation rounded-full transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 active:scale-95"
               >
                 <Avatar code={avatar} photoUrl={photoUrl ?? undefined} className="h-[clamp(28px,8dvh,38px)] w-[clamp(28px,8dvh,38px)] border-2 border-amber-900/70" />
@@ -375,16 +478,16 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value.slice(0, 24))}
-                placeholder="Tu nombre"
-                aria-label="Tu nombre"
+                placeholder={t('menu.yourName')}
+                aria-label={t('menu.yourName')}
                 className="min-w-0 flex-1 bg-transparent text-[clamp(13px,3dvh,15px)] font-bold text-amber-50 placeholder:text-amber-100/45 focus:outline-none"
               />
               {trimmedName && (
                 <button
                   type="button"
                   onClick={changePlayer}
-                  aria-label="Cambiar jugador"
-                  title="Cambiar jugador"
+                  aria-label={t('menu.switchPlayer')}
+                  title={t('menu.switchPlayer')}
                   className="shrink-0 text-amber-300 transition hover:text-amber-200 active:scale-90"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
@@ -405,7 +508,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                 <span className="hidden min-w-0 truncate [@media(max-height:500px)]:inline">Cartas</span>
               </h1>
               <p className="mt-1 text-[12px] text-amber-100/70 [@media(max-height:500px)]:hidden">
-                Elige tu juego y a la mesa
+                {t('menu.chooseGame')}
               </p>
             </div>
 
@@ -414,19 +517,19 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                 <button
                   type="button"
                   onClick={() => setDailyWheelOpen(true)}
-                  aria-label="Girar la rueda diaria"
-                  title="Rueda diaria: gira y gana monedas"
+                  aria-label={t('menu.spinDailyWheel')}
+                  title={t('menu.dailyWheelTitle')}
                   className="btn-gold relative flex min-h-[clamp(32px,9dvh,40px)] shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 text-[clamp(13px,2.8dvh,14px)] font-extrabold transition-transform active:scale-95"
                 >
                   <Gift className="h-4 w-4 shrink-0 animate-pulse" aria-hidden />
-                  <span className="hidden min-[760px]:inline [@media(max-height:500px)]:hidden">Rueda</span>
+                  <span className="hidden min-[760px]:inline [@media(max-height:500px)]:hidden">{t('menu.wheel')}</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setStoreOpen(true)}
-                aria-label={`Tienda, tienes ${economy.coins} monedas`}
-                title="Tienda: dorsos, mesas y fondos"
+                aria-label={t('menu.storeAria', { coins: economy.coins })}
+                title={t('menu.storeTitle')}
                 className="flex min-h-[clamp(32px,9dvh,40px)] shrink-0 touch-manipulation items-center gap-1.5 rounded-lg bg-amber-400/20 px-3 text-[clamp(13px,2.8dvh,14px)] font-extrabold text-amber-300 ring-1 ring-amber-300/60 transition-transform active:scale-95"
               >
                 <Coins className="h-4 w-4 shrink-0" aria-hidden />
@@ -437,14 +540,18 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                 onClick={() => setProfileOpen(true)}
                 aria-label={
                   level.level >= MAX_LEVEL
-                    ? 'Nivel máximo'
-                    : `Nivel ${level.level}, ${level.xpIntoLevel} de ${level.xpNeeded} XP para el siguiente nivel`
+                    ? t('menu.maxLevel')
+                    : t('menu.levelProgress', {
+                        level: level.level,
+                        xp: level.xpIntoLevel,
+                        needed: level.xpNeeded,
+                      })
                 }
-                title="Mi nivel y experiencia"
+                title={t('menu.levelTitle')}
                 className="flex min-h-[clamp(32px,9dvh,40px)] shrink-0 touch-manipulation items-center gap-1.5 rounded-lg bg-amber-400/20 px-3 text-[clamp(13px,2.8dvh,14px)] font-extrabold text-amber-300 ring-1 ring-amber-300/60 transition-transform active:scale-95"
               >
                 <Star className="h-4 w-4 shrink-0 fill-amber-300" aria-hidden />
-                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">Nv.</span>
+                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">{t('menu.levelShort')}</span>
                 {level.level}
               </button>
               <button
@@ -452,14 +559,16 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                 onClick={() => setProgressTab('missions')}
                 aria-label={
                   missionsReady > 0
-                    ? `Misiones, tienes ${missionsReady} ${missionsReady === 1 ? 'misión lista' : 'misiones listas'} para reclamar`
-                    : 'Misiones diarias y semanales'
+                    ? t(missionsReady === 1 ? 'menu.missionsReadyOne' : 'menu.missionsReadyMany', {
+                        count: missionsReady,
+                      })
+                    : t('menu.missionsTitle')
                 }
-                title="Misiones diarias y semanales"
+                title={t('menu.missionsTitle')}
                 className="btn-wood relative flex min-h-[clamp(32px,9dvh,40px)] shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 text-[clamp(13px,2.8dvh,14px)] font-bold transition-transform active:scale-95"
               >
                 <Target className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
-                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">Misiones</span>
+                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">{t('menu.missions')}</span>
                 {missionsReady > 0 && (
                   <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1 text-[11px] font-extrabold text-amber-950 ring-2 ring-amber-950/60">
                     {missionsReady}
@@ -470,19 +579,25 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                 type="button"
                 onClick={() => setProgressTab('achievements')}
                 aria-label={
-                  achievementsReady > 0
-                    ? `Logros, tienes ${achievementsReady} ${achievementsReady === 1 ? 'logro listo' : 'logros listos'} para reclamar${
-                        streakDays > 0 ? `, racha de ${streakDays} ${streakDays === 1 ? 'día' : 'días'}` : ''
-                      }`
-                    : `Logros: ${achievementsUnlocked} de ${ACHIEVEMENTS.length} desbloqueados${
-                        streakDays > 0 ? `, racha de ${streakDays} ${streakDays === 1 ? 'día' : 'días'}` : ''
-                      }`
+                  (achievementsReady > 0
+                    ? t(achievementsReady === 1 ? 'menu.achievementsReadyOne' : 'menu.achievementsReadyMany', {
+                        count: achievementsReady,
+                      })
+                    : t('menu.achievementsProgress', {
+                        unlocked: achievementsUnlocked,
+                        total: ACHIEVEMENTS.length,
+                      })) +
+                  (streakDays > 0
+                    ? t(streakDays === 1 ? 'menu.streakSuffixOne' : 'menu.streakSuffixMany', {
+                        days: streakDays,
+                      })
+                    : '')
                 }
-                title="Logros y racha diaria"
+                title={t('menu.achievementsTitle')}
                 className="btn-wood relative flex min-h-[clamp(32px,9dvh,40px)] shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 text-[clamp(13px,2.8dvh,14px)] font-bold transition-transform active:scale-95"
               >
                 <Trophy className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
-                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">Logros</span>
+                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">{t('menu.achievements')}</span>
                 {/* En horizontal corto el botón es casi solo-icono (trofeo +
                     llama): el "4/12" y los días de racha se ocultan para que
                     el encabezado quepa en una sola fila; ambos se siguen
@@ -505,28 +620,30 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
               <button
                 type="button"
                 onClick={() => setRankingOpen(true)}
-                aria-label="Ranking de la temporada"
-                title="Ranking: los mejores de la temporada"
+                aria-label={t('menu.rankingAria')}
+                title={t('menu.rankingTitle')}
                 className="btn-wood flex min-h-[clamp(32px,9dvh,40px)] shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 text-[clamp(13px,2.8dvh,14px)] font-bold transition-transform active:scale-95"
               >
                 {/* Medalla, no trofeo: Logros ya usa Trophy y los dos botones
                     se confundían a simple vista. */}
                 <Medal className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
-                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">Ranking</span>
+                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">{t('common.ranking')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setFriendsOpen(true)}
                 aria-label={
                   friendsBadge > 0
-                    ? `Amigos, tienes ${friendsBadge} ${friendsBadge === 1 ? 'aviso pendiente' : 'avisos pendientes'}`
-                    : 'Amigos'
+                    ? t(friendsBadge === 1 ? 'menu.friendsPendingOne' : 'menu.friendsPendingMany', {
+                        count: friendsBadge,
+                      })
+                    : t('common.friends')
                 }
-                title="Amigos: solicitudes, invitaciones y salas privadas"
+                title={t('menu.friendsTitle')}
                 className="btn-wood relative flex min-h-[clamp(32px,9dvh,40px)] shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 text-[clamp(13px,2.8dvh,14px)] font-bold transition-transform active:scale-95"
               >
                 <Users className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
-                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">Amigos</span>
+                <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">{t('common.friends')}</span>
                 {friendsBadge > 0 && (
                   <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1 text-[11px] font-extrabold text-amber-950 ring-2 ring-amber-950/60">
                     {friendsBadge}
@@ -537,17 +654,20 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                 <button
                   type="button"
                   onClick={quickPlay}
-                  title={`Jugar rápido: ${GAMES[lastOffline.game].name} contra ${lastOffline.playerCount - 1} ${lastOffline.playerCount - 1 === 1 ? 'bot' : 'bots'}`}
+                  title={t(lastOffline.playerCount - 1 === 1 ? 'menu.quickPlayTitleOne' : 'menu.quickPlayTitleMany', {
+                    game: GAMES[lastOffline.game].name,
+                    count: lastOffline.playerCount - 1,
+                  })}
                   className="btn-gold flex min-h-[clamp(32px,9dvh,40px)] shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-3 text-[clamp(13px,2.8dvh,14px)] font-extrabold transition-transform active:scale-95"
                 >
                   <Zap className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">Jugar rápido</span>
+                  <span className="max-[760px]:hidden [@media(max-height:500px)]:hidden">{t('menu.quickPlay')}</span>
                 </button>
               )}
-              <button type="button" onClick={() => setPanel('rules')} aria-label={`Reglas de ${info.name}`} title="Reglas" className={ICON_BTN}>
+              <button type="button" onClick={() => setPanel('rules')} aria-label={t('menu.rulesOf', { game: info.name })} title={t('menu.rules')} className={ICON_BTN}>
                 <BookOpen className="h-4 w-4" />
               </button>
-              <button type="button" onClick={options.open} aria-label="Opciones" title="Opciones" data-gp-action="menu" className={`${ICON_BTN} relative`}>
+              <button type="button" onClick={options.open} aria-label={t('common.options')} title={t('common.options')} data-gp-action="menu" className={`${ICON_BTN} relative`}>
                 <Settings className="h-4 w-4" />
                 {muted && (
                   <span aria-hidden className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-rose-600 text-white ring-1 ring-rose-200/70">
@@ -559,8 +679,8 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                 <button
                   type="button"
                   onClick={fullscreen.toggle}
-                  aria-label={fullscreen.active ? 'Salir de pantalla completa' : 'Pantalla completa'}
-                  title={fullscreen.active ? 'Salir de pantalla completa' : 'Pantalla completa'}
+                  aria-label={fullscreen.active ? t('menu.exitFullscreen') : t('menu.fullscreen')}
+                  title={fullscreen.active ? t('menu.exitFullscreen') : t('menu.fullscreen')}
                   className={`${ICON_BTN} max-[560px]:hidden`}
                 >
                   {fullscreen.active ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -588,7 +708,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
             <div className="wood-block flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1">
               <Users className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
               <span className="text-[clamp(13px,2.8dvh,14px)] font-bold text-amber-50">Bots</span>
-              <div className="flex items-center gap-1" role="radiogroup" aria-label={`Cantidad de bots en ${info.name}`}>
+              <div className="flex items-center gap-1" role="radiogroup" aria-label={t('menu.botsInGame', { game: info.name })}>
                 {botChoices.map((count) => {
                   const active = count === bots;
                   return (
@@ -612,17 +732,17 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                   líneas, la fila de configuración robaría alto a las tarjetas
                   de modo, que son flex-1. */}
               <span className="hidden max-w-[19rem] text-left text-[13px] leading-snug text-amber-100/70 line-clamp-2 min-[760px]:inline [@media(max-height:340px)]:hidden">
-                {botCaption(game, bots)}
+                {botCaption(game, bots, t)}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setTutorialOpen(true)}
-              aria-label={`Aprende a jugar ${info.name}`}
+              aria-label={t('menu.learnToPlayGame', { game: info.name })}
               className="btn-wood flex min-h-[clamp(30px,8.4dvh,38px)] touch-manipulation items-center gap-1.5 rounded-xl px-3 text-[clamp(13px,2.8dvh,14px)] font-bold transition-transform active:scale-95"
             >
               <GraduationCap className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
-              Aprende a jugar
+              {t('menu.learnToPlay')}
             </button>
           </div>
 
@@ -632,19 +752,19 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
           <footer className="flex w-full shrink-0 flex-wrap items-stretch justify-center gap-[clamp(6px,1.4dvw,14px)]">
             <button type="button" onClick={startOffline} className={`${BTN} min-w-0 max-w-[22rem] basis-full btn-gold font-extrabold min-[640px]:basis-0 min-[640px]:flex-[2]`}>
               <Bot className="h-4 w-4 shrink-0" />
-              <span className="truncate">Jugar {info.name} contra {bots} {bots === 1 ? 'bot' : 'bots'}</span>
+              <span className="truncate">{t(bots === 1 ? 'menu.playAgainstBotOne' : 'menu.playAgainstBotMany', { game: info.name, count: bots })}</span>
             </button>
             <button type="button" onClick={handleQuickplay} disabled={busy !== null} className={`${BTN} min-w-0 max-w-[13rem] flex-1 btn-leaf font-bold`}>
               <Globe className="h-4 w-4 shrink-0 max-[640px]:hidden" />
-              <span className="truncate max-[640px]:text-[12px]">{busy === 'quickplay' ? 'Buscando...' : 'Jugar online'}</span>
+              <span className="truncate max-[640px]:text-[12px]">{busy === 'quickplay' ? t('menu.searching') : t('menu.playOnline')}</span>
             </button>
             <button type="button" onClick={handleCreate} disabled={busy !== null} className={`${BTN} min-w-0 max-w-[13rem] flex-1 btn-wood font-bold`}>
               <Spade className="h-4 w-4 shrink-0 max-[640px]:hidden" />
-              <span className="truncate max-[640px]:text-[12px]">{busy === 'create' ? 'Creando...' : 'Crear sala'}</span>
+              <span className="truncate max-[640px]:text-[12px]">{busy === 'create' ? t('menu.creating') : t('menu.createRoom')}</span>
             </button>
             <button type="button" onClick={() => setPanel('join')} disabled={busy !== null} className={`${BTN} min-w-0 max-w-[13rem] flex-1 btn-wood font-bold`}>
               <DoorOpen className="h-4 w-4 shrink-0 max-[640px]:hidden" />
-              <span className="truncate max-[640px]:text-[12px]">Unirse</span>
+              <span className="truncate max-[640px]:text-[12px]">{t('menu.join')}</span>
             </button>
           </footer>
 
@@ -657,7 +777,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
                 className="btn-wood flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-lg px-4 text-[13px] font-bold transition-transform active:scale-95"
               >
                 <X className="h-4 w-4 shrink-0" />
-                Cancelar búsqueda
+                {t('menu.cancelSearch')}
               </button>
             </div>
           )}
@@ -673,12 +793,12 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
         )}
 
         {panel === 'rules' && (
-          <Modal title={`Reglas de ${info.name}`} onClose={() => setPanel(null)}>
+          <Modal title={t('menu.rulesOf', { game: info.name })} onClose={() => setPanel(null)}>
             {info.quickRules && (
               <div className="space-y-2 border-b border-amber-200/15 pb-3">
-                <p className="text-sm font-extrabold text-amber-300">Lo esencial</p>
+                <p className="text-sm font-extrabold text-amber-300">{t('menu.essentials')}</p>
                 <ul className="space-y-1.5 text-sm leading-relaxed text-amber-50/90">
-                  {info.quickRules.map((rule) => (
+                  {translatedRules(info.quickRules, QUICK_RULE_KEYS[game], t).map((rule) => (
                     <li key={rule} className="flex gap-2">
                       <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
                       <span>{rule}</span>
@@ -688,7 +808,7 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
               </div>
             )}
             <ul className="space-y-1.5 pt-3 text-sm leading-relaxed text-amber-100/80">
-              {info.rules.map((rule) => (
+              {translatedRules(info.rules, RULE_KEYS[game], t).map((rule) => (
                 <li key={rule} className="flex gap-2">
                   <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-lime-500" />
                   <span>{rule}</span>
@@ -699,20 +819,20 @@ export default function Lobby({ initialJoinCode, onEnter, onStartOffline }: Lobb
         )}
 
         {panel === 'join' && (
-          <Modal title="Unirse a una sala" onClose={() => setPanel(null)} narrow>
+          <Modal title={t('menu.joinRoomTitle')} onClose={() => setPanel(null)} narrow>
             <form onSubmit={handleJoin} className="space-y-3">
-              <p className="text-sm text-amber-100/80">Escribe el código que te compartieron.</p>
+              <p className="text-sm text-amber-100/80">{t('menu.joinRoomHint')}</p>
               <input
                 autoFocus
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 8))}
                 placeholder="ABC12"
-                aria-label="Código de la sala"
+                aria-label={t('menu.roomCode')}
                 className="w-full rounded-xl bg-black/35 px-4 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-amber-50 ring-1 ring-amber-200/30 placeholder:text-amber-100/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
               />
               <button type="submit" disabled={busy !== null} className={`${BTN} btn-gold w-full font-extrabold`}>
                 <DoorOpen className="h-4 w-4" />
-                {busy === 'join' ? 'Entrando...' : 'Entrar a la sala'}
+                {busy === 'join' ? t('menu.joining') : t('menu.joinRoomButton')}
               </button>
             </form>
           </Modal>
@@ -808,6 +928,7 @@ function Modal({
   narrow?: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/65 p-3" onClick={onClose}>
       <div
@@ -818,7 +939,7 @@ function Modal({
       >
         <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
           <h2 className="text-base font-extrabold text-amber-50">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className={ICON_BTN}>
+          <button type="button" onClick={onClose} aria-label={t('common.close')} className={ICON_BTN}>
             <X className="h-4 w-4" />
           </button>
         </div>

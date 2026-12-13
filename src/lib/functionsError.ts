@@ -1,3 +1,32 @@
+import { t, type TranslationKey } from '../i18n';
+import { dictionaries } from '../i18n/strings';
+import { es as serverMessagesEs } from '../i18n/strings/server';
+
+/**
+ * El servidor responde en español: los mensajes conocidos se mapean a claves
+ * i18n (strings/server.ts) para mostrarlos en el idioma elegido. Un mensaje
+ * que no esté en el mapa se devuelve tal cual.
+ */
+const SERVER_MESSAGE_KEYS = new Map<string, TranslationKey>(
+  Object.entries(serverMessagesEs).map(([key, message]) => [message, key as TranslationKey]),
+);
+
+export function translateServerMessage(message: string): string {
+  const key = SERVER_MESSAGE_KEYS.get(message.trim());
+  return key ? t(key) : message;
+}
+
+/**
+ * ¿Es este mensaje el error del servidor de esta clave, venga en español
+ * (texto crudo del servidor) o ya traducido por serverErrorMessage? Las
+ * comparaciones de lógica (error fatal, identidad rotada) deben usar esto
+ * en vez de comparar contra el literal en español, que en inglés no casa.
+ */
+export function matchesServerMessage(message: string, key: TranslationKey): boolean {
+  const text = message.trim();
+  return text === dictionaries.es[key] || text === dictionaries.en[key];
+}
+
 /**
  * Extrae el mensaje real del servidor de un error de `supabase.functions.invoke`.
  *
@@ -19,14 +48,14 @@ export async function serverErrorMessage(error: unknown): Promise<string | null>
       const body = await context.json();
       if (body && typeof body === 'object') {
         const message = (body as { error?: unknown }).error;
-        if (typeof message === 'string' && message.trim()) return message;
+        if (typeof message === 'string' && message.trim()) return translateServerMessage(message);
       }
     } catch {
       // Cuerpo no-JSON o ya consumido: se intenta leerlo como texto.
       if (typeof context.text === 'function') {
         try {
           const text = await context.text();
-          if (text.trim()) return text;
+          if (text.trim()) return translateServerMessage(text);
         } catch {
           // Sin cuerpo legible: se sigue con el mensaje del error.
         }
@@ -38,7 +67,7 @@ export async function serverErrorMessage(error: unknown): Promise<string | null>
     // al jugador: para esos casos se usa el mensaje genérico de "sin conexión".
     if (/non-2xx/i.test(err.message)) return null;
     if (/failed to send a request|failed to fetch|network/i.test(err.message)) return null;
-    return err.message;
+    return translateServerMessage(err.message);
   }
   return null;
 }

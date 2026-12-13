@@ -7,6 +7,7 @@ import type { EconomyState } from '@/lib/economy';
 import { levelFromXp, MAX_LEVEL } from '@/lib/experience';
 import { getAccountPhotoUrl, getShowPhotoToOthers, setShowPhotoToOthers } from '@/lib/identity';
 import { getSyncStatus } from '@/lib/progress';
+import { localeFor, useT } from '../i18n';
 import AccountSection from './AccountSection';
 import Avatar from './avatar/Avatar';
 
@@ -46,6 +47,7 @@ interface ProfileModalProps {
 }
 
 export default function ProfileModal({ economy, avatar, name, onClose, onEditAvatar, onOpenOptions }: ProfileModalProps) {
+  const t = useT();
   const winRate = economy.gamesPlayed > 0 ? Math.round((economy.wins / economy.gamesPlayed) * 100) : null;
   const maxWins = Math.max(1, ...GAME_ORDER.map((game) => economy.winsByGame[game]));
   const level = levelFromXp(economy.xp);
@@ -77,13 +79,13 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
     <div
       className="fixed inset-0 z-50 flex overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
-      aria-label="Mi perfil"
+      aria-label={t('profile.myProfile')}
     >
       <div className="profile-panel wood-panel relative m-auto w-full max-w-sm space-y-5 p-5">
         <button
           type="button"
           onClick={onClose}
-          aria-label="Cerrar"
+          aria-label={t('common.close')}
           className="wood-chip absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-lg transition-transform active:scale-95"
         >
           <X className="h-4 w-4" />
@@ -94,11 +96,11 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-lg font-extrabold text-amber-50">
               <BarChart3 className="h-5 w-5 shrink-0 text-amber-300" aria-hidden />
-              <span className="truncate">{name.trim() || 'Jugador'}</span>
+              <span className="truncate">{name.trim() || t('common.player')}</span>
             </p>
             <p className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-amber-300">
               <Coins className="h-4 w-4" aria-hidden />
-              {economy.coins} monedas
+              {economy.coins} {t('common.coins')}
             </p>
           </div>
           <button
@@ -107,20 +109,17 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
             className="btn-wood ml-auto flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95"
           >
             <Pencil className="h-3.5 w-3.5" aria-hidden />
-            Avatar
+            {t('profile.avatar')}
           </button>
         </div>
 
         {photoUrl && (
           <div className="profile-photo flex items-center gap-3 rounded-xl bg-black/25 px-3 py-3 ring-1 ring-amber-200/15">
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="text-sm font-bold text-amber-50">Mostrar mi foto a los demás jugadores</p>
-              <p className="text-[11px] text-amber-100/65">
-                Con el interruptor apagado solo la ves tú; al activarlo tu foto de Google o Facebook se ve en la mesa,
-                en Amigos y en el Ranking. En salas públicas la verían desconocidos.
-              </p>
+              <p className="text-sm font-bold text-amber-50">{t('profile.showPhoto')}</p>
+              <p className="text-[11px] text-amber-100/65">{t('profile.showPhotoHint')}</p>
             </div>
-            <Switch checked={showPhoto} onChange={toggleShowPhoto} label="Mostrar mi foto a los demás jugadores" />
+            <Switch checked={showPhoto} onChange={toggleShowPhoto} label={t('profile.showPhoto')} />
           </div>
         )}
 
@@ -128,7 +127,7 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
           <p className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-base font-extrabold text-amber-50">
               <Star className="h-4 w-4 fill-amber-300 text-amber-300" aria-hidden />
-              Nivel {level.level}
+              {t('common.level')} {level.level}
             </span>
             <span className="text-sm font-extrabold text-sky-300">
               {isMaxLevel ? `${economy.xp} XP` : `${level.xpIntoLevel} / ${level.xpNeeded} XP`}
@@ -144,8 +143,8 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
           </div>
           <p className="text-xs font-bold text-amber-100/70">
             {isMaxLevel
-              ? 'Nivel máximo: ya lo tienes todo.'
-              : `Faltan ${level.xpNeeded - level.xpIntoLevel} XP para el nivel ${level.level + 1}`}
+              ? t('profile.maxLevel')
+              : t('profile.xpToNextLevel', { xp: level.xpNeeded - level.xpIntoLevel, level: level.level + 1 })}
           </p>
         </div>
 
@@ -155,14 +154,14 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
               <Trophy className="h-4 w-4 text-amber-300" aria-hidden />
               {economy.wins}
             </p>
-            <p className="mt-0.5 text-xs text-amber-100/70">Victorias</p>
+            <p className="mt-0.5 text-xs text-amber-100/70">{t('profile.wins')}</p>
           </div>
           <div className="rounded-xl bg-black/25 px-2 py-3 ring-1 ring-amber-200/15">
             <p className="text-xl font-extrabold text-amber-50">
               {winRate === null ? '—' : `${winRate}%`}
             </p>
             <p className="mt-0.5 text-xs text-amber-100/70">
-              {economy.gamesPlayed} {economy.gamesPlayed === 1 ? 'partida' : 'partidas'}
+              {economy.gamesPlayed} {t(economy.gamesPlayed === 1 ? 'profile.match' : 'profile.matches')}
             </p>
           </div>
           <div className="rounded-xl bg-black/25 px-2 py-3 ring-1 ring-amber-200/15">
@@ -170,12 +169,12 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
               <Flame className="h-4 w-4 text-orange-400" aria-hidden />
               {economy.streak}
             </p>
-            <p className="mt-0.5 text-xs text-amber-100/70">Racha · mejor {economy.bestStreak}</p>
+            <p className="mt-0.5 text-xs text-amber-100/70">{t('profile.streakBest', { best: economy.bestStreak })}</p>
           </div>
         </div>
 
         <div className="profile-modes space-y-2.5">
-          <p className="text-sm font-extrabold text-amber-300">Victorias por juego</p>
+          <p className="text-sm font-extrabold text-amber-300">{t('profile.winsByGame')}</p>
           {GAME_ORDER.map((game) => {
             const wins = economy.winsByGame[game];
             return (
@@ -192,7 +191,7 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
             );
           })}
           {economy.gamesPlayed === 0 && (
-            <p className="text-sm text-amber-100/70">Todavía no has terminado una partida. ¡A la mesa!</p>
+            <p className="text-sm text-amber-100/70">{t('profile.noMatchesYet')}</p>
           )}
         </div>
 
@@ -202,25 +201,22 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
         <div className="profile-backup space-y-2 rounded-xl bg-black/25 px-3 py-3 ring-1 ring-amber-200/15">
           <p className="flex items-center gap-1.5 text-sm font-extrabold text-amber-300">
             <KeyRound className="h-4 w-4" aria-hidden />
-            Código de respaldo
+            {t('profile.backupCode')}
           </p>
-          <p className="text-xs leading-relaxed text-amber-100/70">
-            Con este código recuperas tus monedas, XP y cosméticos en otro teléfono. Guárdalo como una
-            contraseña: quien lo tenga puede entrar como tú. No lo compartas.
-          </p>
+          <p className="text-xs leading-relaxed text-amber-100/70">{t('profile.backupCodeHint')}</p>
           <button
             type="button"
             onClick={onOpenOptions}
             className="btn-wood flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-transform active:scale-95"
           >
-            Ver en Opciones
+            {t('profile.viewInOptions')}
           </button>
           <p className="text-xs font-bold text-amber-100/70">
             {sync.hasConflict
-              ? `Hay una copia más reciente en la nube (${formatSyncDate(sync.conflictAt)}). Usa «Recuperar mi progreso» en Opciones para verla.`
+              ? t('profile.syncConflict', { date: formatSyncDate(sync.conflictAt) })
               : sync.lastSyncedAt
-                ? `Último respaldo: ${formatSyncDate(sync.lastSyncedAt)}.`
-                : 'Aún no hay respaldo en la nube: se sube solo cuando ganas o compras algo.'}
+                ? t('profile.lastBackup', { date: formatSyncDate(sync.lastSyncedAt) })
+                : t('profile.noBackupYet')}
           </p>
         </div>
 
@@ -234,7 +230,7 @@ export default function ProfileModal({ economy, avatar, name, onClose, onEditAva
 
 function formatSyncDate(timestamp: number | null): string {
   if (!timestamp) return '';
-  return new Date(timestamp).toLocaleDateString('es-DO', {
+  return new Date(timestamp).toLocaleDateString(localeFor(), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

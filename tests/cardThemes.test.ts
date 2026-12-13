@@ -222,7 +222,7 @@ describe('temas de baraja: dorso + cara', () => {
     // El adorno viaja por la variable CSS que inyectan App y la Tienda.
     assert.ok(playingCard.includes('var(--card-face-ornament, none)'), 'la cara no lee el adorno');
     assert.ok(appSource.includes("'--card-face-ornament'"), 'App no inyecta el adorno');
-    assert.ok(storeSource.includes("'--card-face-ornament'"), 'la Tienda no inyecta el adorno');
+    assert.ok(storeSource.includes('--card-face-ornament'), 'la Tienda no inyecta el adorno');
   });
 
   it('las caras marcadas se distinguen del clásico y mantienen contraste legible', () => {

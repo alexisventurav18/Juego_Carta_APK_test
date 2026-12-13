@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { getPrefs } from './soundPrefs';
+import { t } from '../i18n';
 
 /** Pide permiso al sistema para avisar (solo en navegador/PWA; se llama al activar el interruptor). */
 export async function requestNotificationPermission(): Promise<void> {
@@ -26,7 +27,7 @@ export function useTurnNotification(myTurn: boolean): void {
   const previous = useRef(myTurn);
   useEffect(() => {
     if (myTurn && !previous.current && getPrefs().notifications && document.visibilityState === 'hidden') {
-      notifyTurn('¡Es tu turno!');
+      notifyTurn(t('room.yourTurn'));
     }
     previous.current = myTurn;
   }, [myTurn]);

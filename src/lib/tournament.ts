@@ -1,4 +1,5 @@
 import type { GameId } from '../games/shared';
+import { t, type TranslationKey } from '../i18n';
 
 /**
  * Ranking, amigos y torneos: constantes y ayudas puras del cliente.
@@ -18,9 +19,13 @@ export function prizeForPlace(place: number): number {
   return TOURNAMENT_PRIZES[place - 1];
 }
 
-/** Nombres de los modos para las pestañas del ranking. */
-export const RANKING_TABS: { id: GameId | 'all'; label: string }[] = [
-  { id: 'all', label: 'Todos' },
+/**
+ * Nombres de los modos para las pestañas del ranking. `label` se conserva
+ * como forma exportada (los nombres de los modos no se traducen); solo
+ * "Todos" lleva clave i18n y se traduce al pintar la pestaña.
+ */
+export const RANKING_TABS: { id: GameId | 'all'; label: string; labelKey?: TranslationKey }[] = [
+  { id: 'all', label: 'Todos', labelKey: 'social.rankingAll' },
   { id: 'casino', label: 'Casino' },
   { id: 'tresydos', label: 'Tres y Dos' },
   { id: 'cagao', label: 'El Cagao' },
@@ -32,7 +37,7 @@ export const RANKING_TABS: { id: GameId | 'all'; label: string }[] = [
  * horas, y "12m 30s" cuando falta menos de una hora. Con 0 o negativo, "ahora".
  */
 export function formatCountdown(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return 'ahora';
+  if (!Number.isFinite(ms) || ms <= 0) return t('social.countdownNow');
   const totalSeconds = Math.floor(ms / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
