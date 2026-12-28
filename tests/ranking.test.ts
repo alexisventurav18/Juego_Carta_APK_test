@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   currentTournament,
-  isoWeekNumber,
   lastFinishedTournament,
   makeFriendCode,
   matchOutcomes,
@@ -54,17 +53,24 @@ describe('ranking: temporadas', () => {
 });
 
 describe('ranking: torneos', () => {
-  it('la semana ISO del sábado 21 de noviembre de 2026 es la 47', () => {
-    assert.equal(isoWeekNumber(new Date('2026-11-21T12:00:00Z')), 47);
-    assert.equal(isoWeekNumber(new Date('2026-01-01T12:00:00Z')), 1);
-    assert.equal(isoWeekNumber(new Date('2027-01-02T12:00:00Z')), 53);
-  });
-
-  it('el juego rota casino -> tresydos -> cagao -> robaito por semana ISO', () => {
+  it('el juego rota casino -> tresydos -> cagao -> robaito cada fin de semana', () => {
     assert.equal(currentTournament(new Date('2026-11-21T12:00:00Z')).game, 'robaito');
     assert.equal(currentTournament(new Date('2026-11-28T12:00:00Z')).game, 'casino');
     assert.equal(currentTournament(new Date('2026-12-05T12:00:00Z')).game, 'tresydos');
     assert.equal(currentTournament(new Date('2026-12-12T12:00:00Z')).game, 'cagao');
+    assert.equal(currentTournament(new Date('2026-12-19T12:00:00Z')).game, 'robaito');
+    assert.equal(currentTournament(new Date('2026-12-26T12:00:00Z')).game, 'casino');
+  });
+
+  it('la rotación no repite modo en el cambio de año 2026 -> 2027', () => {
+    // Con semana ISO, 2027-01-02 (semana 53) y 2027-01-09 (semana 1)
+    // daban el mismo modo; contando semanas continuas no se repite.
+    assert.equal(currentTournament(new Date('2027-01-02T12:00:00Z')).game, 'tresydos');
+    assert.equal(currentTournament(new Date('2027-01-09T12:00:00Z')).game, 'cagao');
+    assert.equal(currentTournament(new Date('2027-01-16T12:00:00Z')).game, 'robaito');
+    assert.equal(currentTournament(new Date('2027-01-23T12:00:00Z')).game, 'casino');
+    assert.equal(currentTournament(new Date('2027-01-02T12:00:00Z')).id, '2027-01-02-tresydos');
+    assert.equal(currentTournament(new Date('2027-01-09T12:00:00Z')).id, '2027-01-09-cagao');
   });
 
   it('la ventana es de sábado 00:00 a domingo 23:59 en Santo Domingo', () => {

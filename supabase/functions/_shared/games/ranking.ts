@@ -11,8 +11,11 @@ import { teamOf, type GameId } from './shared.ts';
  * - Temporada: el mes en America/Santo_Domingo ('YYYY-MM').
  * - Torneo: cada fin de semana, de sábado 00:00 a domingo 23:59 en
  *   America/Santo_Domingo (sábado 04:00 UTC a lunes 04:00 UTC, porque la
- *   isla no tiene horario de verano). El juego rota por semana ISO:
- *   casino -> tresydos -> cagao -> robaito.
+ *   isla no tiene horario de verano). El juego rota cada fin de semana:
+ *   casino -> tresydos -> cagao -> robaito, contando semanas continuas
+ *   desde el sábado 2026-12-26 (Casino). Contar por semana ISO repetía
+ *   modo en el cambio de año (semana 53 de 2026 y semana 1 de 2027
+ *   daban el mismo resto), así que la cuenta es continua y sin reinicio.
  */
 
 export const RANK_POINTS: Record<GameId, number> = { casino: 100, tresydos: 80, robaito: 70, cagao: 60 };
@@ -80,17 +83,20 @@ export function previousSeasonId(date: Date): string {
   return `${prev.year}-${String(prev.month + 1).padStart(2, '0')}`;
 }
 
-/** Número de semana ISO (1-53) de esa fecha, en Santo Domingo. */
-export function isoWeekNumber(date: Date): number {
-  const { year, month, day } = astParts(date);
-  const thursday = new Date(Date.UTC(year, month, day));
-  const dow = (thursday.getUTCDay() + 6) % 7; // lunes = 0
-  thursday.setUTCDate(thursday.getUTCDate() - dow + 3); // jueves de esta semana
-  const weekYear = thursday.getUTCFullYear();
-  const firstThursday = new Date(Date.UTC(weekYear, 0, 4));
-  const firstDow = (firstThursday.getUTCDay() + 6) % 7;
-  firstThursday.setUTCDate(firstThursday.getUTCDate() - firstDow + 3);
-  return 1 + Math.round((thursday.getTime() - firstThursday.getTime()) / (7 * 24 * 60 * 60 * 1000));
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Sábado ancla de la rotación: 2026-12-26 00:00 AST (04:00 UTC) fue
+ * Casino, y cada sábado siguiente avanza un modo. Contar semanas
+ * continuas desde aquí (también hacia atrás) reproduce la rotación
+ * histórica y nunca repite modo en el cambio de año.
+ */
+const ROTATION_ANCHOR_SATURDAY_MS = Date.UTC(2026, 11, 26, 4);
+
+/** Índice de rotación (0-3) del sábado que empieza en `saturdayStart`. */
+function rotationIndex(saturdayStart: number): number {
+  const weeks = Math.round((saturdayStart - ROTATION_ANCHOR_SATURDAY_MS) / WEEK_MS);
+  return ((weeks % TOURNAMENT_GAMES.length) + TOURNAMENT_GAMES.length) % TOURNAMENT_GAMES.length;
 }
 
 export const TOURNAMENT_GAMES: GameId[] = ['casino', 'tresydos', 'cagao', 'robaito'];
@@ -120,7 +126,7 @@ function saturdayStartMs(date: Date): number {
 function tournamentForSaturday(saturdayStart: number): TournamentInfo {
   const saturday = new Date(saturdayStart);
   const { year, month, day } = astParts(saturday);
-  const game = TOURNAMENT_GAMES[isoWeekNumber(saturday) % TOURNAMENT_GAMES.length];
+  const game = TOURNAMENT_GAMES[rotationIndex(saturdayStart)];
   return {
     id: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}-${game}`,
     game,
