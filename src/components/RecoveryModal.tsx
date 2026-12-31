@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, CloudDownload, KeyRound, X } from 'lucide-react';
+import { Check, Chrome, CloudDownload, Facebook, KeyRound, X } from 'lucide-react';
+import { afterSignIn, linkCurrentIdentity, restoreFromAccount, signInWithProvider } from '@/lib/account';
 import { getEconomy } from '@/lib/economy';
 import { levelFromXp } from '@/lib/experience';
 import { restoreIdentity } from '@/lib/identity';
@@ -59,6 +60,7 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
   const [code, setCode] = useState('');
   const [message, setMessage] = useState('');
   const [cloud, setCloud] = useState<CloudCopy | null>(null);
+  const [busyProvider, setBusyProvider] = useState<string | null>(null);
 
   // Si ya hay un conflicto registrado (la nube tiene una copia más nueva
   // que la de este teléfono), se ofrece la elección sin pedir el código:
@@ -84,6 +86,35 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
       cancelled = true;
     };
   }, []);
+
+
+  async function recoverWithProvider(provider: 'google' | 'facebook'): Promise<void> {
+    setBusyProvider(provider);
+    try {
+      const result = await signInWithProvider(provider);
+      if (result !== 'signed-in') return;
+      setStep('checking');
+      const after = await afterSignIn();
+      if (after.step === 'needs-restore') {
+        const ok = await restoreFromAccount();
+        if (!ok) throw new Error('restore');
+        const economy = getEconomy();
+        setMessage(t('options.recoveryProgressRestored', { coins: economy.coins, level: levelFromXp(economy.xp).level }));
+      } else if (after.step === 'link-available') {
+        await linkCurrentIdentity();
+        setMessage(t('options.recoveryIdentityRestored'));
+      } else {
+        setMessage(t('options.recoveryIdentityRestored'));
+      }
+      onRestored();
+      setStep('done');
+    } catch {
+      setMessage(t('options.recoveryNoConnection'));
+      setStep('error');
+    } finally {
+      setBusyProvider(null);
+    }
+  }
 
   async function recoverWithCode(): Promise<void> {
     const decoded = decodeRecoveryCode(code);
@@ -193,6 +224,27 @@ export default function RecoveryModal({ onClose, onRestored }: RecoveryModalProp
 
         {step === 'code' && (
           <>
+            <p className="text-sm leading-relaxed text-amber-100/80">{t('options.recoveryAccountIntro')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => recoverWithProvider('google')}
+                disabled={busyProvider !== null}
+                className="btn-wood flex min-h-[40px] touch-manipulation items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold transition-transform active:scale-[0.98] disabled:opacity-50"
+              >
+                <Chrome className="h-4 w-4 shrink-0" aria-hidden />
+                Google
+              </button>
+              <button
+                type="button"
+                onClick={() => recoverWithProvider('facebook')}
+                disabled={busyProvider !== null}
+                className="btn-wood flex min-h-[40px] touch-manipulation items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold transition-transform active:scale-[0.98] disabled:opacity-50"
+              >
+                <Facebook className="h-4 w-4 shrink-0" aria-hidden />
+                Facebook
+              </button>
+            </div>
             <p className="text-sm leading-relaxed text-amber-100/80">{t('options.recoveryIntro')}</p>
             <textarea
               value={code}
