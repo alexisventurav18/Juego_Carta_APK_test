@@ -38,12 +38,12 @@ import { getEconomy } from './economy';
 /** ID de la app en AdMob (Android). Cuenta real de Alexis. */
 export const ADMOB_APP_ID = 'ca-app-pub-6264782089216023~5688996166';
 /** Bloque interstitial "Intersticial entre partidas". Cuenta real de Alexis. */
-export const INTERSTITIAL_AD_UNIT_ID = 'ca-app-pub-6264782089216023/5673905484';
+export const INTERSTITIAL_AD_UNIT_ID = 'ca-app-pub-6264782089216023/7749671710';
 /**
  * Bloque rewarded "Duplicar ganancia". Cuenta real de Alexis: para cambiarlo
  * hay que crear otro bloque rewarded en AdMob y poner aquí su ID.
  */
-export const REWARDED_AD_UNIT_ID = 'ca-app-pub-6264782089216023/4360823819';
+export const REWARDED_AD_UNIT_ID = 'ca-app-pub-6264782089216023/9913392913';
 
 /** Como mucho un interstitial cada 3 minutos. */
 export const AD_COOLDOWN_MS = 3 * 60 * 1000;
